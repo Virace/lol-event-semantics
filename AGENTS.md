@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓维护《英雄联盟》音频事件的[基础语义内核与长期语义增强](docs/PROJECT_DIRECTION.md)。内核独立发版，Python 与 Web/WASM 共用。现有[独立插件](docs/EVENT_PLUGIN.md)只提供可选增强，V1 是待退出的旧数据工程，资料与有效能力逐步迁往共享语料和增强。本地包可用于联调。不要把 LAU 切换、线上发包或 Cloudflare 分发写成已完成。
+本仓维护《英雄联盟》音频事件的[基础语义内核与长期语义增强](docs/PROJECT_DIRECTION.md)。内核独立发版，Python 与 Web/WASM 共用。现有[独立插件](docs/EVENT_PLUGIN.md)只提供可选增强，V1 是待退出的旧数据工程，资料与有效能力逐步迁往共享语料和增强。本地包可用于联调。发包以注册表回读与试装为准，LAU 切换和 Cloudflare 分发需分别核验。
 
 ## 适用范围
 
@@ -24,7 +24,7 @@
 
 ## 常用门禁
 
-- 内核按[独立构建与双端复核](core/README.md#独立构建)执行。平台、基准、工作流和绑定见[首发手册](docs/CORE_RELEASE.md)。迁移顺序见[迁移清单](docs/MIGRATION.md)。
+- 内核按[独立构建与双端复核](core/README.md#独立构建)执行。平台矩阵、演练和验收见[双包发布流程](docs/CORE_RELEASE.md)。迁移顺序见[迁移清单](docs/MIGRATION.md)。
 - 独立插件构建：`uv run --python 3.15 enhancement/scripts/build_event_plugin.py`
 - 插件复核按[独立调用与归档对照](docs/EVENT_PLUGIN.md#验证一次更新)执行，保留基准 CSV 和同名多条声明。
 - 以下 Python 检查在 enhancement 工程中运行。V1 的历史复核不阻塞内核与增强。

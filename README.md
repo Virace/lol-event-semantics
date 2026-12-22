@@ -4,7 +4,7 @@
 
 Python 和 WebAssembly 共用一个 Rust 内核。基础解析离线运行，不需要游戏文件或词库。可选的[详细语义增强](docs/PROJECT_DIRECTION.md)能进一步解释动作、对象和阶段。显示时依次采用详细解释、基础分类和完整原名，原名始终可查。线上增强分发和下游正式切换尚未实施。
 
-## 首版基础内核
+## 基础内核
 
 [Core 0.1.0 协议与示例](core/README.md) · [PyPI](https://pypi.org/project/lol-audio-event-semantics/) · [npm](https://www.npmjs.com/package/lol-audio-event-semantics-web)
 
@@ -49,7 +49,7 @@ aube -C core/web install --frozen-lockfile --ignore-scripts
 aube -C core/web run pack:local
 ```
 
-本地构建使用 uv、Cargo、`wasm32-unknown-unknown`、Node 和 Aube 2.13.0。用[安装后复核](core/README.md#安装后复核)验证独立安装包。[首发手册](docs/CORE_RELEASE.md)列出性能与体积实测、五平台矩阵、手动演练及外部绑定步骤。
+本地构建使用 uv、Cargo、`wasm32-unknown-unknown`、Node 和 Aube 2.13.0。用[安装后复核](core/README.md#安装后复核)验证独立安装包。维护者可查看[性能与体积](docs/LAU_BASELINE.md#性能与体积)和[双包发布流程](docs/CORE_RELEASE.md)。
 
 两版共 203,540 条英雄声明中，1,474 条只有分类槽位，没有技能检索标记。另有 68,855 条真实地图声明，其中 32,387 条明确排除。其余地图声明的基础分类与 LAU 一致。见[逐行复核](docs/LAU_BASELINE.md)与[分端迁移](docs/MIGRATION.md)。
 

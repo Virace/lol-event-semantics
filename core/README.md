@@ -2,7 +2,7 @@
 
 在本地对一批音频事件做基础分类。**协议 1** 一条输入对应一条结果，保留原名、顺序与重复项。两套包都由本目录的 Rust 代码构建，不读取游戏、插件、联网资源或累计词典。
 
-首发前补充了 `excluded`、批量对象解析和轻量技能检索。原字段的含义和取值保持不变。早期同号本地包没有这些接口，精确比对字段的消费者需接纳新增键。重新安装时核对[本地包摘要](../docs/CORE_RELEASE.md#本地候选文件)，JS 与 WASM 必须来自同一份 tgz。
+精确比对字段的消费者需接纳 `excluded` 等新增键。JS 与 WASM 必须来自同一份 tgz。
 
 ## 下游接入
 
@@ -100,7 +100,7 @@ Python 接收字符串序列或事件序列，Web 接收对应的只读数组。
 
 ## 独立构建
 
-从 `core/` 运行。Rust 2024、Cargo 与 wasm32-unknown-unknown 目标，Python 用 uv，Web 使用 Node 和 Aube 2.13.0。当前本地环境为 Windows x64、Cargo 1.100.1、Node 26。发布流程使用 Node 24。平台、绑定和首发顺序见[发布手册](../docs/CORE_RELEASE.md)。
+从 `core/` 运行。Rust 2024、Cargo 与 wasm32-unknown-unknown 目标，Python 用 uv，Web 使用 Node 和 Aube 2.13.0。发布流程使用 Node 24。平台矩阵、演练和验收见[双包发布流程](../docs/CORE_RELEASE.md)。
 
 ```powershell
 cargo fmt --all --check

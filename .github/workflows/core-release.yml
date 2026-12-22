@@ -161,8 +161,7 @@ jobs:
 
   npm:
     needs: [build, wheels]
-    # 仓库变量在 npm 可信发布者配置完成后开启，手动演练始终不发布。
-    if: github.event_name == 'push' && vars.CORE_NPM_OIDC == 'true'
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     environment: npm
     permissions:

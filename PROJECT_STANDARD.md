@@ -14,7 +14,7 @@
 
 从 `core/` 运行 `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked`。单独核对 Rust 规则只需 `cargo test --locked`。修改协议、规则或绑定时按[独立构建与安装后复核](core/README.md#独立构建)核对 wheel 和 npm 包。Python 绑定与核验工具在 core 目录运行 `uvx ruff@0.17.8 check --select E9,F63,F7,F82 python/src tests`、`uvx ruff@0.17.8 format --check python/src tests` 与 `uvx --python 3.13 mypy@2.3.0 --strict --python-version 3.10 python/src/lol_audio_event_semantics`。
 
-Python 交付使用 PyO3、maturin 和 cp310-abi3。Web 通过 Aube 2.13.0 锁定依赖、构建与打包。WASM 单独运行 `cargo clippy -p lol-event-core-web --target wasm32-unknown-unknown --profile web --locked -- -D warnings`。在根目录运行 `actionlint .github/workflows/core-release.yml`。正式发布按[双包手册](docs/CORE_RELEASE.md)核实五个平台和源码包。手动演练不上传到注册表。
+Python 交付使用 PyO3、maturin 和 cp310-abi3。Web 通过 Aube 2.13.0 锁定依赖、构建与打包。WASM 单独运行 `cargo clippy -p lol-event-core-web --target wasm32-unknown-unknown --profile web --locked -- -D warnings`。在根目录运行 `actionlint .github/workflows/core-release.yml`。按[双包发布流程](docs/CORE_RELEASE.md)核实五个平台、源码包和 Web 归档。手动演练不上传到注册表。正式标签通过验证后由同一工作流发布到 PyPI 和 npm。
 
 规则和绑定变化须保持两端高吞吐与小体积。在同一份真实声明上检查 Python 与 Web 单条、批量耗时和 WASM、JS 实际传输字节。报告明确样本、版本、压缩算法、波动和取舍。扩展大类时将共享语料中的跨版本证据、反例和旧标签对照放在维护侧，保留独立分类能力。
 

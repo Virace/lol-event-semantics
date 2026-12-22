@@ -36,7 +36,7 @@ V1 的生成器摘要包含脚本目录里非代码文件、源码、项目配�
 2. 将一批输入按原顺序传到同一 Rust 实现。Python 和 Web 各自维护类型、错误转换与加载方式。可独立安装 wheel 或 npm 包，统一报告软件与协议版本。空批返回空数组，未知项仍占位。
 3. 在没有增强包的环境里核实已安装版本、单条与批量输出、同名多声明、缺资料和误判反例。按 [LAU 基线](LAU_BASELINE.md) 重算原始 CSV，对照每个字段和顺序。地图另取样本，独立记录验证范围。
 
-### P3 交付状态与首发
+### P3 包名与交付状态
 
 首版 0.1.0 的 Rust 实现、两端本地包和[完整归档复核](LAU_BASELINE.md)已完成。首版前的内部试包 `lol_event_core` 和 `lol-event-core-web` 不再使用。Python 改用 `lol_audio_event_semantics`，Web 改用 `lol-audio-event-semantics-web`。标签构建、注册表版本和安装核对见[发布手册](CORE_RELEASE.md)。此阶段无须在下游修改依赖。
 
