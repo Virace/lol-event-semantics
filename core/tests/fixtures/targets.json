@@ -1,0 +1,29 @@
+[
+  {
+    "aliases": ["MonkeyKing", "DrMundo", "Evelynn", "Sion", "Urgot", "Thresh", "Senna"],
+    "tokens": ["Wukong", "Mundo", "EvelynnSkin065", "SionUrgotSion", "ThreshWithSennaNear", "KDA", "Ionia", "Herald", "KDAx", "", "Wukong"],
+    "expected": [
+      [{"kind":"champion","alias":"MonkeyKing"}],
+      [{"kind":"champion","alias":"DrMundo"}],
+      [{"kind":"specific_skin","alias":"Evelynn","skin":"065"}],
+      [{"kind":"champion","alias":"Sion"},{"kind":"champion","alias":"Urgot"}],
+      [{"kind":"champion","alias":"Thresh"},{"kind":"champion","alias":"Senna"}],
+      [{"kind":"skin_line","key":"subject_kda"}],
+      [{"kind":"region","key":"subject_ionia"}],
+      [{"kind":"monster","key":"subject_riftherald"}],
+      [], [], [{"kind":"champion","alias":"MonkeyKing"}]
+    ]
+  },
+  {
+    "aliases": ["Garen", "Katarina", "Nasus", "Warwick", "Nidalee", "Rengar", "Senna"],
+    "tokens": ["GarenOrKatarina", "NasusWarwickNidaleeRengar", "ThreshWithSennaFar", "ThreshSenna"],
+    "expected": [
+      [{"kind":"champion","alias":"Garen"},{"kind":"champion","alias":"Katarina"}],
+      [{"kind":"champion","alias":"Nasus"},{"kind":"champion","alias":"Warwick"},{"kind":"champion","alias":"Nidalee"},{"kind":"champion","alias":"Rengar"}],
+      [{"kind":"champion","alias":"Senna"}], []
+    ]
+  },
+  {"aliases":["A","BC","AB","C"],"tokens":["ABC"],"expected":[[]]},
+  {"aliases":["A","BC","AB","C","Abc"],"tokens":["ABC"],"expected":[[{"kind":"champion","alias":"Abc"}]]},
+  {"aliases":[],"tokens":["Wukong","EvelynnSkin65","Herald"],"expected":[[],[],[{"kind":"monster","key":"subject_riftherald"}]]}
+]

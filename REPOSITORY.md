@@ -2,11 +2,28 @@
 
 ## 仓库定位
 
-`lol-event-semantics` 用来维护《英雄联盟》音频事件名的累计语义词典：包括语义规则、原始事件语料、审计报告和生成产物。
+`lol-event-semantics` 在同一仓库维护基础语义内核和长期语义增强。分工、发版和迁移见[项目定位](docs/PROJECT_DIRECTION.md)。[技术设计](PROJECT_DESIGN.md)与[迁移清单](docs/MIGRATION.md)区分本地交付和下游切换。
+
+| 目录 | 维护入口 |
+| --- | --- |
+| [.github/workflows/core-release.yml](.github/workflows/core-release.yml) | 仅构建和发布双绑定。见[演练及绑定](docs/CORE_RELEASE.md) |
+| [LICENSE](LICENSE) 和 [NOTICE](NOTICE) | 全仓原创内容的 AGPL-3.0-only 正文、来源与自愿请求。两端包各带一份，Python 另带[第三方声明](core/python/THIRD_PARTY_NOTICES) |
+| [core](core/README.md) | Cargo 工作区。src 为唯一基础分类逻辑，python 与 web 生成双绑定，tests 验证同一份协议样本 |
+| [enhancement](enhancement/README.md) | 可选插件及归档工具，独立 uv 工程 |
+| [knowledge](knowledge/README.md) | raw、reference、rules、overrides 的唯一源目录，保留历史证据 |
+| [v1](v1/README.md) | 退出中的旧工程，暂存历史工具、契约、质量基线、测试、停用模板 |
+| dist | core/python 与 core/web 存放安装包，plugin 存放独立增强，其余 V1 路径不变 |
+
+| 插件相关入口 | 用途 |
+|---|---|
+| [构建命令](enhancement/scripts/build_event_plugin.py) · [构建模块](enhancement/src/lol_event_enhancement/event_plugin_build.py) | 读取 [选词范围](enhancement/data/event-plugin.yaml)、参考与规则，生成 `dist/plugin/` |
+| [独立读取器](enhancement/src/lol_event_enhancement/event_plugin.py) | 宿主只需要这个模块和生成的 `zh_CN.json`，支持 Python 调用、命令行及逐行 JSON |
+| [归档复核命令](enhancement/scripts/report_event_plugin.py) · [复核模块](enhancement/src/lol_event_enhancement/event_plugin_report.py) | 从一至两份明细生成 `dist/plugin-reports/current/` 对照表和摘要。原归档与复核输出不入 Git |
+| [行为检查](enhancement/tests/test_event_plugin.py) · [两版实测](docs/EVENT_PLUGIN_RESULTS.md) | 复核完整词、冲突、降级与真实区分效果 |
 
 本仓库只处理仍属于《英雄联盟》客户端的事件名。云顶之弈 / TFTM 相关事件名不进入 raw 快照、拆解产物、审核报告或对外数据。
 
-这个仓库关注的不是音频提取本身，而是事件名之上的语义资产：
+本仓维护以下语义资产，音频提取由宿主和格式库负责。
 
 - 原始事件名如何被理解
 - 事件名如何被拆解和归一化
@@ -16,9 +33,9 @@
 
 `raw_event_name` 是不可变源数据。中文说明、展示文案、语义模板、分类标签和审计结果都是派生数据。
 
-## 当前主流程
+## V1 主流程
 
-当前主流程以累积 raw、规则、参考数据、审计和 normalized 输出为中心：
+本节起使用 v1 工程内的逻辑路径。冻结的 V1 流程以累积 raw、规则、参考数据、审计和 normalized 输出为中心。
 
 ```text
 raw/events/
@@ -36,7 +53,7 @@ raw/events/
 - `reference/`：仓库维护的累计精简参考合集，包含 `champions/`、`maps/`、`skinlines/`、`skins/`、`items/`，解释阶段只读取这里。
 - `.temp/reference-sources/`：被忽略的版本敏感参考输入缓存，不对下游承诺稳定。
 - `dist/collection/`：本地或云电脑直接运行 `scripts/collect_raw_events.py` 的独立采集结果、来源证据和可复用缓存；成功轮次由 `latest.json.run` 指向，不自动合并累计源。
-- `dist/sources/`：`scripts/download_sources.py` 的数据源落点（字符串表 / 大厅 JSON / 皮肤 bin / RST key 字典 + 版本游标 `manifest.json`）；layout 与手工放置规范见根 README「目录契约」。
+- `dist/sources/`：`scripts/download_sources.py` 的数据源落点（字符串表 / 大厅 JSON / 皮肤 bin / RST key 字典 + 版本游标 `manifest.json`）；layout 与手工放置规范见[V1 手册](v1/README.md)「目录契约」。
 - `dist/runs/`：事务性数据集运行根；`.staging` 隔离写入，`failed` 保留诊断，`completed` 保存不可变候选，`approved-local.json` 原子指向唯一默认消费数据集。每个 completed run 的 `normalized/` 以单流/catalog/quality-summary 为 V2 首选并保留兼容分片；manifest 固化输入树摘要、payload SHA-256 与 `content_digest`。
 - `dist/consumption/<export-id>/`：从明确 normalized 派生的 web/software/lookup 独立消费包，格式和校验方式见 `CONSUMPTION.md`。
 - `dist/demo-site/`：只读 Demo V3，使用 `data/index.json` 与惰性加载的 `data/entities/*.json` 统一浏览英雄、装备、地图、模式实体、公共系统、未知实体。
@@ -104,7 +121,7 @@ V1 以 `zh_CN` 作为正式渲染 locale，并以 VO 为优先支持对象；SFX
 
 ## 自动更新边界
 
-raw 采集与更新入口可在本地或云电脑直接执行。GitHub Actions 当前全部停用，更新和部署定义保留为 `.github/workflows/*.yml.disabled` 模板；本地完整流程验证通过且正式发布后，再另行决定是否恢复。提交或交付门禁由本地命令负责。GAME manifest/WAD/BIN 抽取是可选更新来源，不是对外数据契约。每轮只采集当时的 live 输入；累计语料保留已合并事件，但不支持指定历史版本下载、重建或回放。`16.16` 仅是本轮 frozen acceptance profile，而非固定的最新版本默认值。
+raw 采集与更新入口可在本地或云电脑直接执行。V1 的 GitHub Actions 保持停用，更新和部署定义保留为 `.github/workflows/*.yml.disabled` 模板；本地完整流程验证通过且正式发布后，再另行决定是否恢复。提交或交付门禁由本地命令负责。GAME manifest/WAD/BIN 抽取是可选更新来源，不是对外数据契约。每轮只采集当时的 live 输入；累计语料保留已合并事件，但不支持指定历史版本下载、重建或回放。`16.16` 仅是本轮 frozen acceptance profile，而非固定的最新版本默认值。
 
 自动更新的关键边界：
 

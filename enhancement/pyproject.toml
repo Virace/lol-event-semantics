@@ -1,0 +1,24 @@
+[project]
+name = "lol-event-enhancement"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["ruamel.yaml==0.19.1"]
+
+[dependency-groups]
+dev = ["pytest>=8", "mypy>=2.3", "ruff>=0.16"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# 沿用原工程的语法与名称检查范围。
+select = ["E9", "F63", "F7", "F82"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]

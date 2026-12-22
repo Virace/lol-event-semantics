@@ -6,19 +6,51 @@
 
 规则优先级依次为：用户当前明确要求、适用的 `AGENTS.md`、本规范及其路由的产品/约束/设计文件、仓库中的真实代码与可执行命令。`PRODUCT.md` 定义产品目标，`PROJECT_CONSTRAINTS.md` 定义硬边界，`PROJECT_DESIGN.md` 定义当前模块与数据流。README、`REPOSITORY.md`、`CONTRIBUTING.md` 和各目录 README 负责面向使用者或维护者的操作说明，必须与真实布局保持一致。
 
+[项目定位](docs/PROJECT_DIRECTION.md)规定内核独立发版、增强数据独立修订。[模块迁移](docs/MIGRATION.md)后按受影响的工程执行门禁。内核和独立插件各自交付。V1 正在退出，历史复核不影响两者交付。采集、完整刷新、审核与消费包命令只针对 V1。
+
 ## 2. 技术栈与真实命令
 
-- 运行时：Python 3.12 及以上；`.python-version` 固定当前本地开发解释器为 Python 3.14。
-- 云端全新环境及已停用的 Actions 模板固定使用 Python 3.13；当前 `league-tools` 传递依赖在 3.14
-  的无缓存构建环境中不可安装，本地 3.14 环境与代码的 3.12 最低语法边界保持不变。
-- 项目与环境管理：uv，锁文件为 `uv.lock`。
-- 共享模块采用 `src/` 布局；Hatchling 仅用于让 uv 安装项目代码和 console script，不把 wheel/sdist 作为交付物。
+### Core
+
+从 `core/` 运行 `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked`。单独核对 Rust 规则只需 `cargo test --locked`。修改协议、规则或绑定时按[独立构建与安装后复核](core/README.md#独立构建)核对 wheel 和 npm 包。Python 绑定与核验工具在 core 目录运行 `uvx ruff@0.17.8 check --select E9,F63,F7,F82 python/src tests`、`uvx ruff@0.17.8 format --check python/src tests` 与 `uvx --python 3.13 mypy@2.3.0 --strict --python-version 3.10 python/src/lol_audio_event_semantics`。
+
+Python 交付使用 PyO3、maturin 和 cp310-abi3。Web 通过 Aube 2.13.0 锁定依赖、构建与打包。WASM 单独运行 `cargo clippy -p lol-event-core-web --target wasm32-unknown-unknown --profile web --locked -- -D warnings`。在根目录运行 `actionlint .github/workflows/core-release.yml`。正式发布按[双包手册](docs/CORE_RELEASE.md)核实五个平台和源码包。手动演练不上传到注册表。
+
+规则和绑定变化须保持两端高吞吐与小体积。在同一份真实声明上检查 Python 与 Web 单条、批量耗时和 WASM、JS 实际传输字节。报告明确样本、版本、压缩算法、波动和取舍。扩展大类时将共享语料中的跨版本证据、反例和旧标签对照放在维护侧，保留独立分类能力。
+
+协议样例固定在 core/tests/fixtures。迁移结果要对照最新 LAU，保留完整原名、重数、独立标记及空值。分别核对主动排除和普通未命中、候选和宿主确认结果。轻量检索逐条对照完整 marker。双端包号与协议号一致，旧入口切换另按[基线](docs/LAU_BASELINE.md)验收。修改 Rust 和 TypeScript 后同步核对两端公开类型及[接入文档](core/README.md)。双包遵循 AGPL-3.0-only。根目录 LICENSE、NOTICE 变更时同步 core/python 和 core/web 下的副本。安装复核比对许可元数据、正文及 Python 第三方声明。
+
+### Python 维护工程
+
+- 运行时：Python 3.12 及以上。V1 新安装按 `v1/.python-version` 使用 3.13。插件可以单独使用 Python 3.15，`enhancement/scripts/build_event_plugin.py` 只声明单独构建必需的 YAML 依赖。独立读取器只用标准库。
+- V1 云端全新环境及已停用的 Actions 模板固定使用 Python 3.13；当前 `league-tools` 传递依赖在 3.14
+  的无缓存构建环境中不可安装，代码仍以 3.12 为最低语法边界。
+- 项目与环境管理：v1 与 enhancement 各自使用 uv 和本目录的 uv.lock。
+- 现有 Python 脚本工程采用 `src/` 布局。Hatchling 仅用于让 uv 安装项目代码和 console script，这套工具不把 wheel/sdist 作为交付物。
 - 主要依赖：league-tools 1.2.0 及以上、msgpack、ruamel.yaml；下载 GAME manifest 时通过 `download` 可选组启用 riotmanifest。
 - 开发工具：pytest、Ruff、mypy。
 
 可执行命令：
 
 ```powershell
+# 只生成插件，不安装 V1 项目
+uv run --python 3.15 enhancement/scripts/build_event_plugin.py
+
+# 本机有已核实的常规英雄归档时，对照一份或两份 CSV
+uv run --python 3.15 enhancement/scripts/report_event_plugin.py dist/plugin-reports/16.22.8348910-en_US.csv dist/plugin-reports/16.24.8476386-zh_CN.csv
+
+# 独立增强工程
+Push-Location enhancement
+uv sync --dev --locked
+uv run ruff check src scripts tests
+uv run mypy
+uv run python -m pytest tests/ -q
+Pop-Location
+
+# 以下仅供历史复核，均从 v1 工程运行
+Push-Location v1
+uv run --no-project --python 3.13 prepare.py
+
 # 按锁文件安装默认开发环境
 uv sync --dev --locked
 
@@ -46,11 +78,18 @@ uv run python -c "import lol_event_semantics; print(lol_event_semantics.__versio
 
 # 发布数据前的本地完整生成、校验、指标与质量棘轮链
 uv run python scripts/run_full_refresh.py
+Pop-Location
 ```
 
-`ruff format` 必须在命令尾传入本次修改的 Python 文件路径；未经单独授权，不运行无路径的全仓库格式化。提交或交付前在本地执行锁定依赖同步、Ruff、mypy 和 pytest。GitHub Actions 当前全部停用，工作流仅以 `.yml.disabled` 模板保留；先完成本地完整流程验证并正式发布，再另行决定是否恢复。完整刷新会写入被忽略的 `dist/`，成本高于默认测试，只在规则、参考数据、normalized contract 或发布产物受影响时运行。
+`ruff format` 必须在命令尾传入本次修改的 Python 文件路径；未经单独授权，不运行无路径的全仓库格式化。提交或交付前在本地执行锁定依赖同步、Ruff、mypy 和 pytest。仅 V1 采集和部署工作流停用，旧模板保留在 v1/.github。完整刷新会写入被忽略的 `dist/`，成本高于默认测试，只在规则、参考数据、normalized contract 或发布产物受影响时运行。
 
 ## 3. 代码组织
+
+- `core/src` 为唯一通用分类实现。core/python 和 core/web 共享它，接口只接收原始声明和可信范围，不依赖其余模块。
+- `enhancement/` 的 src/lol_event_enhancement 提供插件构建、读取与复核。scripts 保留薄入口，data 存选词。
+- `knowledge/` 管理 raw、rules、overrides、reference 实体目录。保持内部路径和来源证据。
+
+下列 V1 路径相对 [v1 工程根](v1/README.md)。本机映射保持原逻辑根，整目录替换必须传入真实路径。
 
 - `src/lol_event_semantics/`：可复用共享模块。数据源适配、更新编排、语义拆解、规则加载、normalized 生成、校验和查询逻辑都应在这里形成可测试边界。
 - `scripts/`：下载、导入、拆解、构建、验证和维护入口。脚本负责解析参数和组合包能力，不复制共享业务逻辑。
@@ -83,11 +122,15 @@ uv run python scripts/run_full_refresh.py
 
 ## 6. 变更门禁
 
-修改过程中实时纠正本轮新增或直接涉及的命名、模块路径、脚本/共享逻辑边界和失效文档。除纯文档变化外，至少执行 Ruff、mypy 和受影响测试；依赖或环境配置变化时验证锁文件同步与实际安装；规则、reference、normalized contract 或产物生成变化时追加完整刷新与代表事件人工抽查。项目不发布 Python 包，因此不把 wheel/sdist 构建作为开发或交付门禁。最终交付必须报告已运行命令、未运行门禁、遗留风险和工作树状态。
+修改过程中实时纠正本轮新增或直接涉及的命名、模块路径、脚本/共享逻辑边界和失效文档。除纯文档变化外，至少执行 Ruff、mypy 和受影响测试；依赖或环境配置变化时验证锁文件同步与实际安装；仅维护 V1 生成链时按历史要求追加完整刷新与代表事件人工抽查。现有脚本和独立插件不要求构建 wheel/sdist。内核绑定按对应发行产物验证安装、独立调用和跨端结果。最终交付必须报告已运行命令、未运行门禁、遗留风险和工作树状态。
 
 ### 测试策略
 
-测试优先防止三类高成本回归：原始事件名或来源数据被错误改写，语义拆解/翻译 contract 漂移，以及多文件更新或生成流程产生部分成功状态。
+插件变更运行 `uv run --project enhancement --locked python -m pytest enhancement/tests/test_event_plugin.py -q`、完整构建和[独立调用](docs/EVENT_PLUGIN.md#调用一次)。涉及语义时按[真实输入与降级场景](docs/EVENT_PLUGIN.md#验证一次更新)复核。分别检查整词与字母冲突、条件缺失、编号所指、同名多来源、旧结果变化和失去区分的记录。位置数为零的声明保留在明细，基础标题重复不计新增区分。保留未翻译项属于正常结果。仅命中数量增长不能证明含义正确，也不因累计总量变化重新审核所有规则。旧工程独有的规则与产物可按历史流程复核，不因共享语料或增强变化要求恢复 V1。
+
+### V1 历史验收参考
+
+以下表格和路径相对 v1。测试优先防止三类高成本回归：原始事件名或来源数据被错误改写，语义拆解/翻译 contract 漂移，以及多文件更新或生成流程产生部分成功状态。
 
 | 风险或稳定契约 | 可观察行为 | 验证方式与层级 | 环境或依赖 | 位置 | 执行时机 |
 | --- | --- | --- | --- | --- | --- |
@@ -118,6 +161,6 @@ GAME/LCU 的定向在线验收，不能用离线 mock 宣称未知版本兼容�
 ## 7. 项目例外
 
 - 项目采用累计 raw/reference 与大量文本规则作为长期知识资产；它们虽然是数据文件，但不是可随时再下载替代的构建缓存。`dist/`、`.temp/` 和大型游戏资产才是禁止提交的生成/临时内容。
-- 本地维护解释器为 Python 3.14，但项目声明运行于 Python 3.12 及以上；代码与 mypy 以 3.12 语法和类型能力作为最低边界。
+- V1 本地维护解释器为 Python 3.13，项目声明运行于 Python 3.12 及以上；代码与 mypy 以 3.12 语法和类型能力作为最低边界。
 - 由于仓库已有大规模未统一格式化的历史代码，初始化阶段只要求修改过的 Python 文件使用 Ruff formatter，不做全仓库机械重排。复审条件是独立格式化任务获得授权且能保持行为测试全绿。
 - 类型检查采用严格但增量的模块白名单，而不是用宽松全仓库配置制造虚假覆盖。每个新纳入模块必须在 strict 模式下通过。

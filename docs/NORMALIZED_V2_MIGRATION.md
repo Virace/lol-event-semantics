@@ -1,5 +1,7 @@
 # Normalized Dataset V2 Migration
 
+本文使用 [V1 工程](../v1/README.md) 的逻辑路径。先在 v1 中准备目录，以下命令均从 v1 执行。
+
 V2 是 additive migration。现有 `by-entity/**/*.jsonl`、`entity-summary.json`、
 `translation` 和 `display` 在兼容期继续生成；新消费者应优先读取
 `normalized-events.jsonl`、`pattern-catalog.json` 和 `quality-summary.json`。

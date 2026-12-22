@@ -1,0 +1,213 @@
+# 同一个动作的飞弹施放和弹道发射在凯特琳普攻中同时出现，必须分开。
+# 以下两组直接使用 rules/phases.yaml 的键。技能效果的起止不用于动作音效。
+tails: [OnCast, cast, cast3D, OnHit, hit, OnMissileLaunch, missilelaunch, OnMissileCast, missilecast]
+spell_phases: [OnBuffActivate, buffactivate, OnBuffDeactivate, buffdeactivate, OnBuffCast, OnHitLocation, loop]
+# 仅限完整的“英雄内部名 + 槽位”技能 ID 之后。保留编号，不推断段数或等级。
+spell_variants: ['1', '2', '3']
+# 下划线后的数字只属于这个阶段。不能把 hit3 或 cast2 写成 Q3 或 Q2。
+numbered_phases:
+  hit: ['1', '2', '3']
+  missilecast: ['1', '2']
+  cast: ['1', '2']
+  OnCast: ['2']
+  detonate: ['1', '2', '3']
+spell_tails:
+  cast2D: {phase: cast, dimension: 2D}
+  hit3D: {phase: hit}
+  cast3DAlly: {phase: cast, side: ally}
+  cast3DEnemy: {phase: cast, side: enemy}
+  hit3DAlly: {phase: hit, side: ally}
+  hit3DEnemy: {phase: hit, side: enemy}
+  hit3DSelf: {phase: hit, condition: self}
+  hitlocation: {phase: hit_location}
+  buffcast: {phase: buff_cast}
+  land: {phase: land}
+  detonate: {phase: detonate}
+  charge: {phase: charge}
+  fullcharge: {phase: fullcharge}
+  miss: {phase: miss}
+  return: {phase: return}
+  reset: {phase: reset}
+  # 只解释完整条件。自身/其他人不推断为施法者、受术者或听者。
+  cast_self: {phase: cast, condition: self}
+  cast_others: {phase: cast, condition: other}
+  OnCastSelf: {phase: cast, condition: self}
+  OnCastOther: {phase: cast, condition: other}
+  hit_self: {phase: hit, condition: self}
+  hit_others: {phase: hit, condition: other}
+  hit_champ: {phase: hit, condition: champion}
+  OnHit_champ: {phase: hit, condition: champion}
+  hit_minion: {phase: hit, condition: minion}
+  buffactivate_self: {phase: buff_activate, condition: self}
+  buffactivate_other: {phase: buff_activate, condition: other}
+  buffdeactivate_self: {phase: buff_deactivate, condition: self}
+
+# 整段在第二个英雄名与可选数字之间。Passive 在这里修饰普攻，不能归入 P 技能。
+attack_forms:
+  BasicAttack: {action: basic_attack}
+  CritAttack: {action: crit_attack}
+  BasicAttackTower: {action: basic_attack, condition: tower}
+  BasicAttackTurret: {action: basic_attack, condition: tower}
+  BasicAttackPassive: {action: basic_attack, condition: passive}
+  BasicAttackPassiveMelee: {action: basic_attack, condition: passive_melee}
+  BasicAttackPassiveMeleeMinion: {action: basic_attack, condition: passive_melee_minion}
+  BasicAttackPassiveMinion: {action: basic_attack, condition: passive_minion}
+  BasicAttackRanged: {action: basic_attack, condition: ranged}
+  RangedAttack: {action: attack, condition: ranged}
+  RangedCritAttack: {action: crit_attack, condition: ranged}
+
+# 左边必须是当前英雄的完整技能 ID。数字属于相邻的攻击或飞弹。
+# RecastMissile 是厄加特 R 的组合词，不把任意多个组件递归拼接。
+components:
+  Attack: {key: attack, phases: [cast, hit, hit_location, missile_cast, missile_launch]}
+  BasicAttack: {key: basic_attack, phases: [cast, hit, missile_launch]}
+  CritAttack: {key: crit_attack, phases: [cast, hit, missile_cast, missile_launch]}
+  AttackCrit: {key: crit_attack, phases: [cast, hit, hit_location, missile_cast, missile_launch]}
+  PassiveAttack: {key: passive_attack, phases: [cast, hit, missile_launch]}
+  Missile: {key: missile, phases: [hit, hit_location, missile_cast, missile_launch, return], variants: ['1', '2', '3', '4', '5']}
+  LeftMissile: {key: left_missile, phases: [hit], actor: Kaisa, spell: KaisaQ, variants: ['1', '2', '3', '4', '5', '6']}
+  RightMissile: {key: right_missile, phases: [hit], actor: Kaisa, spell: KaisaQ, variants: ['1', '2', '3', '4', '5', '6']}
+  missile: {key: missile, phases: [hit, missile_cast, missile_launch]}
+  ReturnMissile: {key: return_missile, phases: [hit, missile_launch]}
+  Shield: {key: shield, phases: [cast, buff_activate, buff_deactivate, buff_cast]}
+  Mark: {key: mark, phases: [buff_activate, buff_deactivate, buff_cast]}
+  Dash: {key: dash, phases: [cast, hit, land, buff_activate, buff_deactivate]}
+  Heal: {key: heal, phases: [cast, buff_activate, missile_launch]}
+  Recast: {key: recast, phases: [cast, hit, missile_launch]}
+  RecastMissile: {key: recast_missile, phases: [cast], spell: UrgotR, actor: Urgot}
+
+# 动作段后面的 3D 只用于识别完整拼写。Idle 的数字是另一种待机变体。
+sound_actions:
+  recall: [Recall, Recall3D]
+  dance: [Dance, Dance3D]
+  joke: [Joke, Joke3D]
+  taunt: [Taunt, Taunt3D]
+  laugh: [Laugh, Laugh3D]
+  death: [Death, Death3D]
+  respawn: [Respawn, Respawn3D]
+  homeguard: [Homeguard, Homeguard3D]
+  idle: [Idle, Idle3D]
+  winddown_action: [Winddown3D]
+sound_tails:
+  cast: {phase: audio_start}
+  buffactivate: {phase: audio_start}
+  buffdeactivate: {phase: audio_end}
+  leadin: {phase: leadin}
+  leadout: {phase: leadout}
+  windup: {phase: windup}
+  winddown: {phase: winddown}
+  loop: {phase: loop}
+  in: {phase: in}
+  out: {phase: out}
+  buffactivate_loop: {phase: audio_start, segment: loop}
+  loop_buffactivate: {phase: audio_start, segment: loop}
+  buffactivate_in: {phase: audio_start, segment: in}
+  in_buffactivate: {phase: audio_start, segment: in}
+  buffactivate_out: {phase: audio_start, segment: out}
+  winddown_buffactivate: {phase: audio_start, segment: winddown}
+
+# 语音动作要么整词命中，要么匹配下面的前缀及一个已核实的完整对象。
+# First 不是 FirstBlood。General 必须写在名字里，不能从空对象推定。
+voices:
+  Attack2DGeneral: {action: attack, condition: general}
+  Death3D: {action: death}
+  Dance3DGeneral: {action: dance, condition: general}
+  Joke3DGeneral: {action: joke, condition: general}
+  Taunt3DGeneral: {action: taunt, condition: general}
+  Laugh3DGeneral: {action: laugh, condition: general}
+  Recall3DGeneral: {action: recall, condition: general}
+  Respawn2DGeneral: {action: respawn, condition: general}
+  TauntResponse3DGeneral: {action: taunt_response, condition: general}
+  JokeResponse3DGeneral: {action: joke_response, condition: general}
+  FirstEncounter3DGeneral: {action: first_encounter, condition: general}
+  Move2DFirst: {action: move, condition: first_move}
+  Move2DLong: {action: move, condition: long_move}
+  Kill3DGeneral: {action: kill, condition: general}
+  Kill3DFirst: {action: kill, condition: first_kill}
+  Kill3DDouble: {action: kill, condition: double_kill}
+  Kill3DTriple: {action: kill, condition: triple_kill}
+  Kill3DQuadra: {action: kill, condition: quadra_kill}
+  Kill3DPenta: {action: kill, condition: penta_kill}
+  Assist3DGeneral: {action: assist, condition: general}
+  Ping2DOnMyWay: {action: ping, condition: on_my_way, dimension: 2D}
+  Ping2DAssistMe: {action: ping, condition: assist_me, dimension: 2D}
+  Ping2DDanger: {action: ping, condition: danger, dimension: 2D}
+  Ping2DEnemyMissing: {action: ping, condition: enemy_missing, dimension: 2D}
+  Ping3DOnMyWay: {action: ping, condition: on_my_way, dimension: 3D}
+  Ping3DAssistMe: {action: ping, condition: assist_me, dimension: 3D}
+  Ping3DDanger: {action: ping, condition: danger, dimension: 3D}
+  Ping3DEnemyMissing: {action: ping, condition: enemy_missing, dimension: 3D}
+interactions:
+  FirstEncounter3D: {action: first_encounter, targets: [champion, group]}
+  FirstEncounter2D: {action: first_encounter, targets: [champion, group]}
+  Kill3D: {action: kill, targets: [champion, group, monster]}
+  Kill2D: {action: kill, targets: [champion, monster]}
+  Attack2D: {action: attack, targets: [champion, group, monster]}
+  Assist3D: {action: assist, targets: [champion]}
+  Joke3D: {action: joke, targets: [champion]}
+  Taunt3D: {action: taunt, targets: [champion]}
+  TauntResponse3D: {action: taunt_response, targets: [champion]}
+  JokeResponse3D: {action: joke_response, targets: [champion]}
+  Move2DFirstAlly: {action: move, side: ally, targets: [champion, group]}
+  Move2DFirstEnemy: {action: move, side: enemy, targets: [champion, group]}
+
+# 限定实测的对话搭档及底层动作。只给对话里的 Move2DStandard 补说明。
+dialogue:
+  partners: {Xayah: Rakan, Rakan: Xayah}
+  near:
+    Move2DStandard: 常规移动
+    Move2DFirst: 首次移动
+    Attack2DGeneral: 通用攻击
+    Kill3DGeneral: 通用击杀
+    Taunt3DGeneral: 通用嘲讽
+    TauntResponse3DGeneral: 回应嘲讽
+  far:
+    Move2DStandard: 常规移动
+
+# 仅取 display_labels.counterpart 中有确切中文的整词。group 不区分地区、
+# 阵营或族群。Sentinel 等多义词不能在没有上下文时当成野怪或阵营。
+targets:
+  group: [Noxus, Demacia, Ionia, Piltover, Shurima, Targon, Shadow Isles, Zaun, Freljord,
+          Bilgewater, Ixtal, Void, Yordle, Vastaya, Demon, Darkin, Ascended, Lunari, Black Rose]
+  # RiftScuttler 在现有宿主和参考词表中有不同的中文，沿用宿主。
+  monster: [Baron, Dragon, Rift Herald, Elder Dragon, Gromp, Atakhan, Red Brambleback,
+            Blue Sentinel, Murkwolf, Raptor, Raptors, Epic Monster]
+target_aliases:
+  Herald: RiftHerald
+
+# 这里仅收录插件短语。其余阶段、动作、条件和对象译名直接取已有展示词表。
+terms:
+  basic_attack: 普攻
+  crit_attack: 暴击
+  first_encounter: 初遇
+  first_move: 首次移动
+  long_move: 远距离移动
+  first_kill: 首次击杀
+  assist: 助攻
+  joke_response: 回应玩笑
+  taunt_response: 回应嘲讽
+  enemy_missing: 敌人消失
+  other: 他人
+  missile: 飞弹
+  left_missile: 左侧飞弹
+  right_missile: 右侧飞弹
+  return_missile: 返回飞弹
+  passive_attack: 被动攻击
+  ranged: 远程
+  passive_melee: 被动近战
+  passive_melee_minion: 被动近战（小兵）
+  passive_minion: 被动（小兵）
+  mark: 标记
+  dash: 突进
+  heal: 治疗
+  recast: 再次施放
+  recast_missile: 再次施放飞弹
+  dialogue: 对话
+  near: 近处
+  far: 远处
+  take: 变体
+
+# 只接受核实为完整旧技能名的部分。按 owner 拼回整词，槽位从原上下文规则读取。
+# FizzPiercingStrike 是淘气打击，不能把 Piercing 的 P 解成被动。
+spell_aliases:
+  Fizz: [PiercingStrike]

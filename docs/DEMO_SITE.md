@@ -1,5 +1,7 @@
 # 事件语义静态演示站
 
+本文使用 [V1 工程](../v1/README.md) 的逻辑路径。先在 v1 中准备目录，以下命令均从 v1 执行。
+
 `scripts/build_demo_site.py` 把同一运行批次的完整标准化审计数据与校验报告投影为只读静态站。第三版演示站统一浏览英雄、装备、地图、模式实体、公共系统和未知实体，中文触发解释复用消费层投影，支持按语义状态筛选和查看问题证据。它不替代标准化产物、产品审阅站或数据批准入口。生成结果不依赖服务端 API，可由本地 HTTP、GitHub Pages 或 Cloudflare Pages 托管。
 
 ## 本地构建与访问
@@ -17,7 +19,7 @@ uv run python -m http.server 8765 --directory dist\demo-site
 uv run python scripts/build_demo_site.py `
   --normalized-root dist\runs\completed\<run-id>\normalized `
   --validation-json dist\runs\completed\<run-id>\reports\normalized-validation.json `
-  --reference-root reference `
+  --reference-root ../knowledge/reference `
   --output-root dist\demo-site
 uv run python -m http.server 8765 --directory dist\demo-site
 ```
@@ -34,7 +36,7 @@ uv run python -m http.server 8765 --directory dist\demo-site
 
 ### GitHub Pages
 
-GitHub Actions 当前全部停用。`.github/workflows/deploy-demo-pages.yml.disabled` 仅保留原部署模板：Python 3.13 锁定安装、冻结输入完整刷新、同候选静态站构建和 Pages artifact 部署；它不会被 GitHub 识别为可执行工作流。当前先按上文在本地完成构建与验收；本地完整流程验证通过且正式发布后，再另行决定是否恢复 Actions 和部署，不直接启用模板。
+V1 的 GitHub Actions 保持停用。`.github/workflows/deploy-demo-pages.yml.disabled` 仅保留原部署模板：Python 3.13 锁定安装、冻结输入完整刷新、同候选静态站构建和 Pages artifact 部署；它不会被 GitHub 识别为可执行工作流。当前先按上文在本地完成构建与验收；本地完整流程验证通过且正式发布后，再另行决定是否恢复 Actions 和部署，不直接启用模板。
 
 ### Cloudflare Pages
 

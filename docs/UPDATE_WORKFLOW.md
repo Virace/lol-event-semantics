@@ -1,8 +1,10 @@
 # 更新流程开发者介绍：live 采集、冻结 V1 更新与新版本接入
 
+本文使用 [V1 工程](../v1/README.md) 的逻辑路径。先在 v1 中准备目录，以下命令均从 v1 执行。
+
 本文说明事件数据怎样经过采集、语义处理和 Review。live 采集入口可以独立准备当前版本的 raw round；
 当前累计更新入口只接受冻结 V1 的 `16.16` 输入，不会把任意新 live 版本直接写入长期语料。新版本必须先建立并
-Review 新的版本化 frozen profile 与来源合同，再进入正式更新。GitHub Actions 当前全部停用，
+Review 新的版本化 frozen profile 与来源合同，再进入正式更新。V1 的 GitHub Actions 保持停用，
 采集与完整验证均在本地或云电脑直接执行；正式发布并完成本地完整流程验证后，才另行决定是否恢复。
 
 如果你想直接动手扩充词库，请读 [CONTRIBUTING.md](../CONTRIBUTING.md)；本文是它的背景知识。
@@ -67,7 +69,7 @@ dist/runs/.staging/<run>/normalized/
 
 ```powershell
 uv run python scripts/run_full_refresh.py `
-  --raw-root raw\events --reference-root reference `
+  --raw-root raw\events --reference-root ../knowledge/reference `
   --runs-root dist\runs --baseline data\quality-baseline.json
 ```
 
@@ -105,7 +107,7 @@ Actions token、仓库身份和同一个 run ID 下载两项输入，防止 raw 
 不冒充远端 workflow 本轮采集证明。
 
 保留的模板指定 Python 3.13 做全新锁定安装，以避开当前传递依赖在 Python 3.14 无缓存环境中的
-构建兼容问题，并定义采集与写入前的 Ruff、mypy 与完整 pytest。所有 Actions 当前均停用，
+构建兼容问题，并定义采集与写入前的 Ruff、mypy 与完整 pytest。V1 的 Actions 均停用，
 这些门禁需要通过本地命令执行，不能把保留模板视为已经运行的检查。
 
 ## 第 1 层：数据摄入（冻结 V1 自动化）

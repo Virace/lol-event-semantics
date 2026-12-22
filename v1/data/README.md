@@ -4,6 +4,8 @@
 
 不要提交大型 raw dump、临时导出、缓存或一次性分析产物。
 
+## V1 数据集
+
 当前 V2 消费者 contract 依赖此目录中的小型权威资产：
 
 - `schema/manifest.schema.json`：normalized manifest V2 Schema。

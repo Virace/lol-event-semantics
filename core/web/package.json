@@ -1,0 +1,45 @@
+{
+  "name": "lol-audio-event-semantics-web",
+  "version": "0.1.0",
+  "description": "Offline classification of League of Legends audio events with WebAssembly",
+  "license": "AGPL-3.0-only",
+  "author": "Virace",
+  "homepage": "https://github.com/Virace/lol-event-semantics/tree/main/core",
+  "bugs": "https://github.com/Virace/lol-event-semantics/issues",
+  "type": "module",
+  "devEngines": {
+    "packageManager": {
+      "name": "aube",
+      "version": "2.13.0"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Virace/lol-event-semantics.git",
+    "directory": "core/web"
+  },
+  "files": [
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "pkg/index.js",
+    "pkg/index.d.ts",
+    "pkg/core.wasm"
+  ],
+  "exports": {
+    ".": {
+      "types": "./pkg/index.d.ts",
+      "import": "./pkg/index.js"
+    },
+    "./core.wasm": "./pkg/core.wasm"
+  },
+  "scripts": {
+    "build": "tsc && node build.mjs",
+    "pack:local": "aube run build && aube pack --ignore-scripts --pack-destination ../../dist/core/web"
+  },
+  "devDependencies": {
+    "binaryen": "132.0.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}

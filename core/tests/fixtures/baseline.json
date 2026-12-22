@@ -1,0 +1,114 @@
+[
+  {
+    "input": {"raw_event_name":"Play_vo_Annie_Spell3DPCast","category":"","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": {"tag":"P","group":"ability","detail":"","slot":"P","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Annie_AnniePassivePrimed_OnBuffActivate","category":"","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": {"tag":"P","group":"ability","detail":"","slot":"P","marker":{"action":"Play","kind":"sfx","subject":"Annie","marker":"AnniePassive","slot":"Passive"},"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Fizz_FizzPiercingStrike_hit","category":"","scope":{"kind":"champion","alias":"Fizz"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Stop_sfx_Annie_AnnieE_OnBuffActivate","category":"","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": {"tag":"E","group":"ability","detail":"","slot":"E","marker":{"action":"Stop","kind":"sfx","subject":"Annie","marker":"AnnieE","slot":"E"},"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_AnnieQ_cast3D","category":"","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": {"tag":"Q","group":"ability","detail":"","slot":"Q","marker":{"action":"Play","kind":"vo","subject":null,"marker":"AnnieQ","slot":"Q"},"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Yasuo_Move2DFirstEnemyYone","category":"","scope":{"kind":"champion","alias":"Yasuo"}},
+    "expected": {"tag":"movement","group":"action","detail":"first_move_enemy","slot":"","marker":null,"target":"Yone","target_alias":"Yone","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Ekko_EkkoVOCaitlyn_OnBuffCast","category":"","scope":{"kind":"champion","alias":"Ekko"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"Caitlyn","target_alias":"Caitlyn","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_AkaliSkin102_FirstEncounter3DEvelynnSkin65","category":"","scope":{"kind":"champion","alias":"Akali"}},
+    "expected": {"tag":"first_encounter","group":"interaction","detail":"","slot":"","marker":null,"target":"EvelynnSkin65","target_alias":"Evelynn","target_skin":"65","excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Annie_AnnieBasicAttack2_OnHit","category":"","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": {"tag":"attack","group":"combat","detail":"basic_attack","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_AnnieTibbers_AnnieR_buffactivate_loop","category":"","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_NewHeroSkin999_NewHeroCritAttack2_OnHit","category":"","scope":{"kind":"champion","alias":"NewHero"}},
+    "expected": {"tag":"attack","group":"combat","detail":"critical_strike","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Irelia_Unique2DSurviveTeamFight","category":"","scope":{"kind":"champion","alias":"Irelia"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_mus_map11_location_baron","category":"MUS_Map11","scope":{"kind":"map"}},
+    "expected": {"tag":"music","group":"scene","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_DoomBots_Gameplay_HUD_timer_complete","category":"MODE_Ruby_Global_SFX","scope":{"kind":"map"}},
+    "expected": {"tag":"interface","group":"ui_alerts","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_item_3073_buffactivate","category":"ITEMS_Global","scope":{"kind":"map"}},
+    "expected": {"tag":"item","group":"gameplay","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Announcer_Kill","category":"Announcer_Global","scope":{"kind":"map"}},
+    "expected": {"tag":"announcer","group":"ui_alerts","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_augment_chime","category":"MODE_Foo_Ultimates","scope":{"kind":"map"}},
+    "expected": {"tag":"augment","group":"gameplay","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_perks_test","category":"MISC_Gameplay_SFX","scope":{"kind":"map"}},
+    "expected": {"tag":"rune","group":"gameplay","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_SummonerFlash_cast","category":"MISC_Gameplay_SFX","scope":{"kind":"map"}},
+    "expected": {"tag":"summoner_spell","group":"gameplay","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_UI_Chat_Ping","category":"MISC_Global","scope":{"kind":"map"}},
+    "expected": {"tag":"interface","group":"ui_alerts","detail":"ping","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Tower_Destroy","category":"ENV_Buildings","scope":{"kind":"map"}},
+    "expected": {"tag":"building","group":"scene","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Annie_AnnieQ_cast3D","category":"","scope":{"kind":"unknown"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_TFT_UI_Ping","category":"MODE_TFT_Global","scope":{"kind":"map"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":"tft"}
+  },
+  {
+    "input": {"raw_event_name":"未知_🔥_事件 原串","category":"","scope":{"kind":"champion","alias":"NewHero"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":null}
+  },
+  {
+    "input": {"raw_event_name":"Play_mus_tft10_aug_transition","category":"MUS_Map22_Gameplay_Set10","scope":{"kind":"map"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":"tft"}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_tft_item_swordofthedevine_cast","category":"MODE_Jade_SFX","scope":{"kind":"map"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":"tft"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Annie_AnnieQ_cast3D","category":"MODE_TFTM","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":"tft"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Annie_AnnieQ_cast3D","category":"","scope":{"kind":"champion","alias":"TftMAnnie"}},
+    "expected": {"tag":"other","group":"other","detail":"","slot":"","marker":null,"target":"","target_alias":"","target_skin":null,"excluded":"tft"}
+  }
+]

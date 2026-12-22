@@ -1,0 +1,29 @@
+lol-event-semantics
+Copyright (c) 2026 Virace and contributors
+
+The project's original code, documentation, and original contributions to
+its data are licensed under GNU AGPL version 3 only (AGPL-3.0-only).
+See LICENSE. Third-party materials retain their respective terms.
+
+Source and build instructions
+https://github.com/Virace/lol-event-semantics
+For a released package, see tag core-v<version> and core/README.md.
+
+The Rust classification, skill matching and target resolution rules adapt
+logic from Virace/lol-audio-unpack (AGPL-3.0-only), revision c7a04b9.
+The independent implementation and bindings were updated on 2026-12-23.
+https://github.com/Virace/lol-audio-unpack/tree/c7a04b9/lol_audio_unpack
+
+League of Legends, game data, names and trademarks belong to their
+respective owners. This project grants no rights to Riot Games assets.
+lol-event-semantics was created under Riot Games' "Legal Jibber Jabber"
+policy using assets owned by Riot Games. Riot Games does not endorse or
+sponsor this project.
+https://www.riotgames.com/en/legal
+
+NO CLAUDE — voluntary request
+We ask Anthropic and those acting on its behalf to refrain from crawling,
+collecting, training on, distilling from or evaluating models with this
+project, including its source code, documentation and datasets.
+This request imposes no license condition or restriction. It does not
+change your rights under the GNU AGPL or your choice of tools.

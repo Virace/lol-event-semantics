@@ -1,0 +1,222 @@
+"""从已安装的双绑定逐行核对样例，可选用当前 LAU 和原始英雄归档作独立对照。"""
+
+import argparse
+import csv
+import hashlib
+import json
+import subprocess
+from collections.abc import Callable
+from importlib.metadata import distribution
+from pathlib import Path
+from typing import Any
+
+import lol_audio_event_semantics as core
+
+HERE = Path(__file__).resolve().parent
+
+
+def verify_distribution() -> None:
+    """从实际安装的 wheel 检查许可元数据和正文，包括从 sdist 重建的 wheel。"""
+    package = distribution("lol-audio-event-semantics")
+    assert package.version == core.__version__
+    assert package.metadata["License-Expression"] == "AGPL-3.0-only"
+    readme = (HERE.parent / "python/README.md").read_text(encoding="utf-8")
+    # 不同 CPython 对 Description 的映射不同，直接比较 METADATA 空行后的原文。
+    metadata = package.read_text("METADATA")
+    assert metadata and metadata.partition("\n\n")[2].strip() == readme.strip()
+    notices = {
+        path.name: path
+        for path in package.files or []
+        if path.parent.name == "licenses"
+    }
+    for name in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES"):
+        source = (
+            HERE.parents[1] if name != "THIRD_PARTY_NOTICES" else HERE.parent / "python"
+        )
+        assert notices[name].read_text(encoding="utf-8") == (source / name).read_text(
+            encoding="utf-8"
+        ), name
+
+
+def verify_archive(path: Path, web: Callable[[object], Any]) -> None:
+    """按原始顺序比对基础字段，包括未关联媒体、同名和空标记。"""
+    from itertools import batched
+
+    from lol_audio_unpack.lookup.labels import classify, group_id
+    from lol_audio_unpack.lookup.search import skill_marker
+
+    digest = hashlib.sha256()
+    count = without_marker = excluded = other = 0
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        for batch in batched(csv.DictReader(stream), 1024):
+            events: list[core.Event] = [
+                {
+                    "raw_event_name": row["事件原名"],
+                    "category": row["原始分类"],
+                    "scope": {"kind": "champion", "alias": row["内部名"]},
+                }
+                for row in batch
+            ]
+            results = core.parse_many(events)
+            browser = web(events)
+            markers = [result["marker"] for result in results]
+            assert markers == core.skill_markers(events) == web({"markers": events})
+            for row, event, result, wasm in zip(
+                batch, events, results, browser, strict=True
+            ):
+                count += 1
+                alias, name, category = (
+                    row["内部名"],
+                    event["raw_event_name"],
+                    event["category"],
+                )
+                hint = classify(name, category, alias)
+                match = skill_marker(name, alias)
+                slot = hint.tag if hint.tag in {"P", "Q", "W", "E", "R"} else ""
+                fields = [
+                    hint.tag,
+                    hint.detail,
+                    hint.target,
+                    group_id(hint.tag, alias),
+                    slot,
+                    match.groupdict() if match else None,
+                ]
+                actual = [
+                    result[key]
+                    for key in ("tag", "detail", "target", "group", "slot", "marker")
+                ]
+                if (
+                    name != result["raw_event_name"]
+                    or fields != actual
+                    or result != wasm
+                ):
+                    raise AssertionError((path.name, count, name, fields, result, wasm))
+                without_marker += int(bool(slot) and not match)
+                excluded += int(result["excluded"] is not None)
+                other += int(result["tag"] == "other" and result["excluded"] is None)
+                values = [alias, category, name, row["事件哈希"], *actual]
+                digest.update(
+                    (
+                        json.dumps(
+                            values,
+                            ensure_ascii=False,
+                            sort_keys=True,
+                            separators=(",", ":"),
+                        )
+                        + "\n"
+                    ).encode()
+                )
+    if not count:
+        raise ValueError(f"{path.name} 没有声明")
+    print(
+        path.name,
+        count,
+        without_marker,
+        digest.hexdigest(),
+        "excluded",
+        excluded,
+        "other",
+        other,
+        flush=True,
+    )
+
+
+def main() -> None:
+    """只读核对安装包。输入归档时应在含当前 LAU 的环境中执行。"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archives", type=Path, nargs="*")
+    args = parser.parse_args()
+    verify_distribution()
+    fixtures = json.loads((HERE / "fixtures/baseline.json").read_bytes())
+    events = [case["input"] for case in fixtures]
+    expected = [
+        dict(case["expected"], raw_event_name=case["input"]["raw_event_name"])
+        for case in fixtures
+    ]
+    with subprocess.Popen(
+        ["node", str(HERE / "consumer.mjs")],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    ) as proc:
+        assert proc.stdin and proc.stdout
+        writer, reader = proc.stdin, proc.stdout
+
+        def web(data: object) -> Any:
+            """在同一实例上分批调用，覆盖内存增长后的继续读取。"""
+            writer.write(json.dumps(data).encode() + b"\n")
+            writer.flush()
+            return json.loads(reader.readline())
+
+        assert json.loads(reader.readline()) == [core.__version__, core.PROTOCOL]
+        groups = [("dialogue", True), ("item", True), ("item", False)]
+        assert (
+            [core.group_id(*pair) for pair in groups]
+            == web({"groups": groups})
+            == ["interaction", "match", "gameplay"]
+        )
+        assert core.parse_many([]) == web([]) == []
+        assert core.parse(events[0]) == web(events[0]) == expected[0]
+        assert core.parse_many(events) == web(events) == expected
+        assert (
+            core.skill_markers(events)
+            == web({"markers": events})
+            == [row["marker"] for row in expected]
+        )
+        for case in json.loads((HERE / "fixtures/targets.json").read_bytes()):
+            inputs = {"tokens": case["tokens"], "aliases": case["aliases"]}
+            assert (
+                core.resolve_targets(case["tokens"], case["aliases"])
+                == web(inputs)
+                == case["expected"]
+            ), case
+        # 扩容前后的原名、中文主体和标记必须逐字保留，旧结果不引用复用区。
+        alias = "\ufeff测试🎧"
+        event = {
+            "raw_event_name": f"Play_vo_{alias}Skin01_{alias}QCast",
+            "category": "测试",
+            "scope": {"kind": "champion", "alias": alias},
+        }
+        long_name = "空\0🎧" * 40000
+        long_row = dict(event, raw_event_name=long_name, scope={"kind": "unknown"})
+        batch = [event, long_row, events[0], event]
+        rows = core.parse_many(batch)
+        assert rows == web(batch)
+        assert (
+            core.skill_markers(batch)
+            == web({"markers": batch})
+            == [row["marker"] for row in rows]
+        )
+        assert rows[0] == rows[-1] and rows[2] == expected[0]
+        assert rows[0]["marker"] == {
+            "action": "Play",
+            "kind": "vo",
+            "subject": alias + "Skin01",
+            "marker": alias + "Q",
+            "slot": "Q",
+        }
+        assert rows[1]["raw_event_name"] == long_name and rows[1]["marker"] is None
+        for bad in (
+            dict(event, extra=True),
+            dict(event, scope={"kind": "map", "alias": alias}),
+            dict(event, raw_event_name="\ud800"),
+            dict(event, category=None),
+            {"raw_event_name": "", "category": ""},
+        ):
+            invalid = [events[0], bad]
+            try:
+                core.parse_many(invalid)
+            except (ValueError, TypeError):
+                pass
+            else:
+                raise AssertionError(f"Python 未拒绝错误声明 {bad!r}")
+            assert web({"reject": invalid}) is True
+        assert core.parse(events[0]) == web(events[0]) == expected[0]
+        print(core.__version__, core.PROTOCOL, len(events), "fixtures", flush=True)
+        for path in args.archives:
+            verify_archive(path, web)
+    if proc.returncode:
+        raise SystemExit(proc.returncode)
+
+
+if __name__ == "__main__":
+    main()

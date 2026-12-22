@@ -1,0 +1,29 @@
+[build-system]
+requires = ["maturin==1.17.0"]
+build-backend = "maturin"
+
+[project]
+name = "lol-audio-event-semantics"
+dynamic = ["version"]
+requires-python = ">=3.10"
+description = "Offline classification of League of Legends audio event names"
+readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES"]
+authors = [{ name = "Virace" }]
+classifiers = [
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Rust",
+]
+
+[project.urls]
+Repository = "https://github.com/Virace/lol-event-semantics"
+Documentation = "https://github.com/Virace/lol-event-semantics/tree/main/core"
+Issues = "https://github.com/Virace/lol-event-semantics/issues"
+
+[tool.maturin]
+locked = true
+python-source = "src"
+module-name = "lol_audio_event_semantics._native"
+bindings = "pyo3"

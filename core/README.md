@@ -1,0 +1,138 @@
+# 英雄联盟音频事件内核 0.1.0
+
+在本地对一批音频事件做基础分类。**协议 1** 一条输入对应一条结果，保留原名、顺序与重复项。两套包都由本目录的 Rust 代码构建，不读取游戏、插件、联网资源或累计词典。
+
+首发前补充了 `excluded`、批量对象解析和轻量技能检索。原字段的含义和取值保持不变。早期同号本地包没有这些接口，精确比对字段的消费者需接纳新增键。重新安装时核对[本地包摘要](../docs/CORE_RELEASE.md#本地候选文件)，JS 与 WASM 必须来自同一份 tgz。
+
+## 下游接入
+
+### Python
+
+标准 CPython 3.10+，无 Python 运行时依赖。用 `uv add lol-audio-event-semantics==0.1.0` 从 [PyPI](https://pypi.org/project/lol-audio-event-semantics/) 安装，导入名为 `lol_audio_event_semantics`。本地联调用 `uv add <wheel 文件路径>` 安装对应平台的 wheel。也可以按后文命令一次性验证，不修改消费工程依赖。
+
+```python
+from lol_audio_event_semantics import Event, parse_many, resolve_targets, skill_markers
+
+events: list[Event] = [
+    {"raw_event_name": "Play_vo_Annie_Spell3DPCast", "category": "Annie_Base_VO",
+     "scope": {"kind": "champion", "alias": "Annie"}},
+    {"raw_event_name": "Play_item_3073_buffactivate", "category": "ITEMS_Global",
+     "scope": {"kind": "map"}},
+]
+first, second = parse_many(events)
+# first["slot"] == "P"，first["marker"] is None
+# second["tag"] == "item"，second["group"] == "gameplay"
+assert skill_markers(events) == [first["marker"], second["marker"]]
+assert resolve_targets(["Wukong", "EvelynnSkin065"], ["MonkeyKing", "Evelynn"]) == [
+    [{"kind": "champion", "alias": "MonkeyKing"}],
+    [{"kind": "specific_skin", "alias": "Evelynn", "skin": "065"}],
+]
+```
+
+`parse(event)` 返回单条结果。用 `__version__` 与 `PROTOCOL` 记录运行版本。列表优先批量传递，按位置和宿主原声明关联，禁止按名字建单值索引。
+
+### Web / TypeScript
+
+用 `npm install lol-audio-event-semantics-web@0.1.0` 从 [npm](https://www.npmjs.com/package/lol-audio-event-semantics-web) 安装。本地联调用 `aube add <本地包路径>/lol-audio-event-semantics-web-0.1.0.tgz`。包导出 ES 模块、声明文件和 `lol-audio-event-semantics-web/core.wasm`。示例使用 Vite 的静态资源 URL，浏览器只需加载随应用交付的这一个 WASM 文件。
+
+```ts
+import { createCore } from 'lol-audio-event-semantics-web';
+import url from 'lol-audio-event-semantics-web/core.wasm?url';
+
+const response = await fetch(url);
+if (!response.ok) throw new Error(String(response.status));
+const core = await createCore(await response.arrayBuffer());
+const [result] = core.parseMany([{
+  raw_event_name: 'Play_vo_AkaliSkin102_FirstEncounter3DEvelynnSkin65',
+  category: 'Akali_Skin102_VO',
+  scope: { kind: 'champion', alias: 'Akali' },
+}]);
+// result.target === 'EvelynnSkin65'，result.target_skin === '65'
+const [candidates] = core.resolveTargets([result.target], ['Evelynn']);
+// [{ kind: 'specific_skin', alias: 'Evelynn', skin: '65' }]
+```
+
+也可直接传入本地字节或已编译的 WebAssembly.Module，见 [Node 消费示例](web/README.md)。初始化一次后同步调用 `parse` 或 `parseMany`，实例提供 `version` 和 `protocol`。初始化失败时宿主保留旧入口。切换来源时废弃上一来源的异步加载结果。
+
+## 协议 1
+
+| 输入 | 约定 |
+| --- | --- |
+| raw_event_name | 完整原始字符串，保留大小写、空白、编号、未知尾部 |
+| category | 原声明分类字符串。无记录用空串。不能传媒体类型或翻译后的类别 |
+| scope | `{kind: "champion", alias: "Annie"}` 使用已核实的内部名，经典模式由宿主提供 prime_alias。地图和公共系统传 `{kind: "map"}`，无法判定用 `{kind: "unknown"}` |
+
+只传上述字段，哈希、来源、语言、媒体关系和声明身份留在调用方。缺字段、额外字段或错误类型属于协议错误，整批失败，Python 抛出 `TypeError` 或 `ValueError`，Web 抛出 `TypeError`。输入字符串须能无损编码为 UTF-8。合法未知名称仍有一行。TFT/TFTM 维持宿主原处理。空列表返回空列表。
+
+| 输出 | 使用方式 |
+| --- | --- |
+| raw_event_name | 与输入一致，始终可复制、检索。没有可用说明时用它作标题 |
+| excluded | Python 为 `Literal["tft"] \| None`，Web 为 `'tft' \| null`。原名、原始分类或英雄内部名含 TFT（含 TFTM，忽略 ASCII 大小写）时返回 `tft`。普通未命中或仅范围未知返回空值 |
+| tag / group / detail | 初始分类、分组、细节。未分类为 other / other，缺细节用空串。标签翻译和旧标签还原仍由宿主负责 |
+| slot | 分类中的 P、Q、W、E、R 之一或空串 |
+| marker | 检索证据或 null。保留 action、kind、subject、marker、slot 原串。省略主体时 subject 为 null。Passive 的 slot 保留完整词。按 LAU 搜索时取 marker.slot 首字母，展示证据需要主体时可从 marker.marker 去掉完整槽位后缀 |
+| target / target_alias / target_skin | 未经核实的完整候选、可分离的代号和显式编号。前两项缺失为空串，编号是保留前导零的字符串或 null。组合对象仍须按完整 target 核对，不能把代号直接当成英雄 ID |
+
+**先看排除标记，再看分类。** 比如地图 12 上分类为 `MODE_Jade_SFX` 的 `Play_sfx_tft_item_swordofthedevine_cast` 仍会被排除。此时保留宿主原来的标签、分组和检索路径。用 `groupId` 重算 TFT 标签可能丢失 `mode` 分组。
+
+### 对象与检索
+
+| Python | Web | 返回值 |
+| --- | --- | --- |
+| `resolve_targets(tokens, champion_aliases)` | `core.resolveTargets(tokens, championAliases)` | `list[list[Candidate]]` / `Candidate[][]` |
+| `skill_markers(events)` | `core.skillMarkers(events)` | `list[Marker \| None]` / `(Marker \| null)[]` |
+
+Python 接收字符串序列或事件序列，Web 接收对应的只读数组。传完整 `Analysis.target` 和同一客户端核实的英雄内部名。名单项不能含 NUL。空串、歧义和未识别的对象都返回 `[]` 占位。重复输入保留重复行，单行多英雄按首次出现顺序去重。错误类型整批失败。候选有以下三种形状。
+
+| 形状 | 判定与后续处理 |
+| --- | --- |
+| `{kind: "champion", alias}` | 忽略 ASCII 大小写，保留名单拼写。`Wukong`、`Mundo` 需名单支持 `MonkeyKing`、`DrMundo`。完整名优先。连写和 Or 需要唯一完整拆分，With…Near/Far 分别核实两侧 |
+| `{kind: "specific_skin", alias, skin}` | 编号保留前导零，宿主核实该版主款。缺失时不替换成原皮、炫彩或普通英雄 |
+| `{kind: "skin_line" \| "region" \| "monster", key}` | 仅按完整标记识别，如 KDA、Ionia、Herald。空名单也能返回稳定键。名称及译文由宿主提供 |
+
+两端用[同一组输入和预期](tests/fixtures/targets.json)。例如 `ABC` 在名单 `A / BC / AB / C` 下有两种拆法，返回空行。名单另含 `Abc` 时直接返回该拼写。大批量调用可先按同一名单对非空词去重，按位置回填所有原声明。
+
+只检索技能时直接传与完整解析相同的事件序列。每行结果等于该行 `marker`，无证据时保留空值。已拿到完整结果时直接复用其标记。
+
+例如 `Play_vo_Ekko_EkkoVOCaitlyn_OnBuffCast` 初判为 other，仍有候选 Caitlyn。由宿主按同版本名单确认后才能改为 dialogue。此时 Python 用 `group_id("dialogue", True)`，Web 用 `core.groupId("dialogue", true)` 重算分组，均得到 interaction。第二个参数表示是否按英雄范围分组，地图传 false。调用前将历史中文标签还原为稳定标识。
+
+不要按目标线索设置媒体 targets。基础分类不推断具体技能译名、攻击阶段、媒体类型或播放关系。后续可独立用原声明请求[详细解释](../docs/EVENT_PLUGIN.md)。
+
+## 独立构建
+
+从 `core/` 运行。Rust 2024、Cargo 与 wasm32-unknown-unknown 目标，Python 用 uv，Web 使用 Node 和 Aube 2.13.0。当前本地环境为 Windows x64、Cargo 1.100.1、Node 26。发布流程使用 Node 24。平台、绑定和首发顺序见[发布手册](../docs/CORE_RELEASE.md)。
+
+```powershell
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo clippy -p lol-event-core-web --target wasm32-unknown-unknown --profile web --locked -- -D warnings
+cargo test --workspace --locked
+
+uvx maturin@1.17.0 build --manifest-path python/Cargo.toml --locked --release --interpreter (uv python find 3.15) --out ../dist/core/python
+uvx maturin@1.17.0 sdist --manifest-path python/Cargo.toml --out ../dist/core/python
+aube -C web install --frozen-lockfile --ignore-scripts
+aube -C web run pack:local
+```
+
+Cargo 的默认成员是 Rust 内核，单独运行 `cargo test --locked` 无需构建 Python 扩展。Aube 使用 `aube-lock.yaml`，从同一个 Cargo 工作区构建并压缩 WASM 与 JS。包版本与内核不符时停止。交付目录为仓库根下的 `dist/core/{python,web}/`。不要将工作区源码或临时依赖作为下游运行时依赖。
+
+### 安装后复核
+
+以下从仓库根运行，PowerShell 示例使用本次版本和平台。带归档的最后一条仅适用于本机已有对应主仓及其依赖的开发环境，可替换为实际路径。不要从正式发行物导入未随包交付的 LAU 工作台模块。
+
+```powershell
+$wheel = (Resolve-Path dist/core/python/lol_audio_event_semantics-0.1.0-cp310-abi3-win_amd64.whl).Path
+$web = (Resolve-Path dist/core/web/lol-audio-event-semantics-web-0.1.0.tgz).Path
+# 单独验证 npm 消费者能离线安装同一份 Aube 归档。无需 npm 锁文件
+npm install --prefix core/tests --offline --ignore-scripts --no-save --no-package-lock --no-audit --no-fund $web
+foreach ($py in '3.10','3.15') {
+    uv run --no-project --isolated --python $py --with $wheel python -I -B core/tests/verify.py
+}
+# 有本地真实声明时测吞吐和压缩体积，有 LAU 时再逐行复核
+uv run --no-project --isolated --python 3.15 --with $wheel python -I -B core/tests/benchmark.py dist/plugin-reports/16.24.8476386-zh_CN.csv
+uv run --project ../lol-audio-unpack --no-sync --with $wheel python -I -B core/tests/verify.py dist/plugin-reports/16.22.8348910-en_US.csv dist/plugin-reports/16.24.8476386-zh_CN.csv
+```
+
+[共享样例](tests/fixtures/baseline.json)的基础字段来自 LAU c7a04b9 的原函数，另含新英雄、未知范围、TFT 排除和原名保留。安装检查另验许可元数据与正文、对象候选、Unicode、长原名扩容、批次复用和错误输入。归档核验按 1,024 行分批，保留无媒体行和重数。输出依次为文件、总行数、有分类槽位但无检索标记的行数、[基线字段摘要](../docs/LAU_BASELINE.md)、排除行数及普通 other 行数。真实工作台和文件交付按[迁移清单](../docs/MIGRATION.md)另验。
+
+两个包均采用 [AGPL-3.0-only](../LICENSE)，来源与自愿请求见 [NOTICE](../NOTICE)。[Python 依赖声明](python/THIRD_PARTY_NOTICES)随 wheel 和源码包交付。
