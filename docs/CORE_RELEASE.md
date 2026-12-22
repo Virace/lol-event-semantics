@@ -21,7 +21,7 @@ Python 参照本地 league-tools 3.0.0（0bfc03e）的 native-wheels 工作流�
 | --- | --- | --- |
 | Windows | x64 | windows-latest |
 | Linux glibc 2.17+ | x86_64、aarch64 | ubuntu-24.04、ubuntu-24.04-arm，用 Zig 构建 manylinux2014 |
-| macOS | Intel、Apple Silicon | macos-15-intel、macos-15 |
+| macOS | Intel、Apple Silicon | macos-15-intel、macos-26 |
 
 开发、锁定依赖、构建和打包统一用 Aube 2.13.0。npm CLI 用于验证 npm 消费环境及向 npm 注册表发布。正式流程不在发布任务重打包，不设置长期发布令牌。
 
@@ -49,8 +49,8 @@ Python 参照本地 league-tools 3.0.0（0bfc03e）的 native-wheels 工作流�
 
 2. 经授权将代码和工作流放入正式仓库后，先手动运行 `workflow_dispatch`。手动入口只生成和核验归档。核对五个 wheel、一个 sdist、一个 tgz 的版本、文件清单、SHA-256 与安装结果。CI 使用共享样例和边界输入。真实 CSV 留在本地。
 3. 获准后在 [GitHub Environments](https://github.com/Virace/lol-event-semantics/settings/environments) 配置上表两个环境。建议只允许 `core-v*` 标签并按需要设置审批。确认 PyPI 的 [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) 已添加。它在首次发布时创建项目，不预留名称。无需本机 PyPI 登录或长期令牌。
-4. [npm 要求包先存在](https://docs.npmjs.com/cli/v11/commands/npm-trust/)。首版保留 `CORE_NPM_OIDC` 未设置。正式标签构建成功且获准发布后，由维护者用 `npm login --registry=https://registry.npmjs.org/` 登录并完成验证，使用 `npm whoami --registry=https://registry.npmjs.org/` 核对身份。下载该次运行的 `core-web`，解开 Actions 外层归档，核实 tgz 摘要。用同一个 tgz 预演，正式发布时才移除示例命令的 `--offline --dry-run`。禁止重新打包。后续版本准备好后，按 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) 在包设置中授权上表工作流直接发布，设置[仓库变量](https://github.com/Virace/lol-event-semantics/settings/variables/actions) `CORE_NPM_OIDC=true`。新配置需在两天内首次成功可信发布。不要把本机凭据放入 CI。
-5. 获准正式发布后，从 main 上已验提交新建并推送与包号一致的 `core-v0.1.0` 标签。只接受正式仓库新标签。工作流核对版本和 main 历史，两端共同完成验证后，PyPI 上传六份文件。启用 npm 可信发布时同步发布已验证的 tgz 并生成 provenance。只有发布任务拥有 OIDC 写权限。未启用 npm 可信发布时，npm 任务跳过，需按上一步完成首包，不能把跳过视为发布成功。
+4. [npm 要求包先存在](https://docs.npmjs.com/cli/v11/commands/npm-trust/)。只在首次建包时，用已核对的维护者身份[暂存](https://docs.npmjs.com/staged-publishing/)独立的 `0.1.0-dev.0` 归档，指定 `--tag next`。npm 会公开 `0.0.0-stage` 占位记录。不要批准该候选，也不要暂存正式版号。核对包名和维护者后，在包设置中授权上表 GitHub 工作流直接发布，完成双因素验证，并设置[仓库变量](https://github.com/Virace/lol-event-semantics/settings/variables/actions) `CORE_NPM_OIDC=true`。按 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) 的要求，从新建绑定起两天内须由该工作流首次成功发布。后续复用已验证的绑定，无需重新暂存或绑定。
+5. 核对两端发布身份和仓库变量后，从 main 上已通过演练的提交新建并推送与包号一致的标签（首版为 `core-v0.1.0`）。工作流只接受正式仓库的新标签，核对版本和 main 历史，完成双端验证后，PyPI 上传六份文件，npm 发布同次运行的 `core-web` 归档并生成 provenance。只有发布任务拥有 OIDC 写权限。不要把本机凭据放入 CI。任一发布任务跳过都须检查原因。
 6. 分别核实注册表版本、摘要和重新安装结果，再通知下游可用版本。若某端失败，保留成功端的版本和归档，只重试失败端。已公开的错误版本不能覆盖，消费者回退到已验版本，修复后用新版本重新发布。需要撤回、弃用或切换标签时单独确认。
 
 ## 本地候选文件

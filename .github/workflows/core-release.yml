@@ -85,7 +85,7 @@ jobs:
           - { runner: ubuntu-24.04, tag: 'manylinux*x86_64' }
           - { runner: ubuntu-24.04-arm, tag: 'manylinux*aarch64' }
           - { runner: macos-15-intel, tag: 'macosx_*_x86_64' }
-          - { runner: macos-15, tag: 'macosx_*_arm64' }
+          - { runner: macos-26, tag: 'macosx_*_arm64' }
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -161,7 +161,7 @@ jobs:
 
   npm:
     needs: [build, wheels]
-    # 首包尚未绑定可信发布者时只保留已验证的 tgz。
+    # 仓库变量在 npm 可信发布者配置完成后开启，手动演练始终不发布。
     if: github.event_name == 'push' && vars.CORE_NPM_OIDC == 'true'
     runs-on: ubuntu-24.04
     environment: npm
