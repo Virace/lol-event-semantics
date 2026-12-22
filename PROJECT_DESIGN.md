@@ -12,7 +12,7 @@
                         └──────→ 仅更新同一声明的解释
 ```
 
-- `core/` 是独立 Cargo 工作区。根 crate 维护输入输出、主体边界、技能标记、英雄动作、对象线索、地图和分组。python 和 web 仅封装批量转换、错误与版本。构建及运行均不需要知识库。两套发行物使用同一个软件版本和协议号。
+- `core/` 是独立 Cargo 工作区。根 crate 维护输入输出、主体边界、技能标记、英雄动作、对象线索、地图和分组。python 和 web 仅封装批量转换、错误与版本。构建及运行均不需要知识库。内核版本和协议号来自共享 Rust crate。Python 扩展从自己的 Cargo 清单读取包号，Web 构建时将 npm 包号写入 JS，运行时从 WASM 读取内核版本。
 - Python 由 PyO3 直接借用字符串，原名随结果返回。Web 由 TypeScript 负责输入编码和字段还原，单线程 WASM 实例复用线性内存。每次同步调用后立即读取静态标签和原名片段，扩容后重建视图。Rust 的 JSON 功能用于原生样例对照，两个安装包都不需要在调用时序列化整批。
 - 协议 1 一行对应一条声明。输入完整 raw_event_name、category 与 scope。champion 显式给 alias，map 用系统分类，unknown 保留原名。输出带原名、excluded、tag、group、detail、slot、marker、target 和可分离的目标皮肤线索。TFT/TFTM 用 excluded 指示宿主保留既有分类和分组。普通未知结果用 other、空串及 null 表达。完整解析与轻量检索共用技能判定，保留原始大小写和可空主体，不能由分类反推。
 - 对象解析单独接收完整 target 序列和当前名单。静态标记按整词匹配。姓名优先完整匹配，连写只取唯一完整拆法，歧义留空。按名单下标回传内部名，显式主款编号保持原串。宿主负责验证主款，生成关联对象和本地化显示。
@@ -164,7 +164,7 @@ complete normalized audit contract
 - `.github/workflows/deploy-demo-pages.yml.disabled`：已停用的静态 Demo 部署模板，保留从冻结输入完成完整 refresh、构建和 Pages artifact 部署的定义，不复用或提升本地 candidate。
 - `.github/workflows/update-raw-events.yml.disabled`：已停用的 frozen V1 更新模板，保留 Python 3.13、同 producer run 的 raw/来源、staging preflight、隔离 full refresh、门禁通过后才 push 及成功候选/失败诊断分离的定义；不自动 promotion，不接纳未建立新 profile 的 live 版本。
 
-V1 没有可执行的 GitHub workflow。旧采集与完整验证直接运行本地或云电脑 CLI。内核单独使用[双包工作流](.github/workflows/core-release.yml)。
+V1 没有可执行的 GitHub workflow。旧采集与完整验证直接运行本地或云电脑 CLI。[Python](.github/workflows/python-release.yml) 和 [Web](.github/workflows/core-release.yml) 分开构建、试装和发布，均使用共享的语义样例。
 本地完整流程验证通过且正式发布后，才另行决定是否恢复上述模板；文件保留不构成执行授权。
 
 ## 错误模型

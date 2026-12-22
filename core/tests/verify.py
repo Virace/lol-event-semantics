@@ -121,18 +121,101 @@ def verify_archive(path: Path, web: Callable[[object], Any]) -> None:
     )
 
 
-def main() -> None:
-    """只读核对安装包。输入归档时应在含当前 LAU 的环境中执行。"""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archives", type=Path, nargs="*")
-    args = parser.parse_args()
-    verify_distribution()
+def verify_samples(web: Callable[[object], Any] | None = None) -> None:
+    """按固定样例核对 Python，联合复核时逐项对照同一内核的 Web 包。"""
     fixtures = json.loads((HERE / "fixtures/baseline.json").read_bytes())
     events = [case["input"] for case in fixtures]
     expected = [
         dict(case["expected"], raw_event_name=case["input"]["raw_event_name"])
         for case in fixtures
     ]
+    assert core.CORE_VERSION and core.PROTOCOL == 1
+    groups = [("dialogue", True), ("item", True), ("item", False)]
+    labels = [core.group_id(*pair) for pair in groups]
+    assert labels == ["interaction", "match", "gameplay"]
+    assert core.parse_many([]) == []
+    assert core.parse(events[0]) == expected[0]
+    assert core.parse_many(events) == expected
+    assert core.skill_markers(events) == [row["marker"] for row in expected]
+    if web:
+        assert web({"groups": groups}) == labels
+        assert web([]) == []
+        assert web(events[0]) == expected[0]
+        assert web(events) == expected
+        assert web({"markers": events}) == [row["marker"] for row in expected]
+    for case in json.loads((HERE / "fixtures/targets.json").read_bytes()):
+        actual = core.resolve_targets(case["tokens"], case["aliases"])
+        assert actual == case["expected"], case
+        if web:
+            assert web({"tokens": case["tokens"], "aliases": case["aliases"]}) == actual
+    # 扩容前后的原名、中文主体和标记必须逐字保留，旧结果不引用复用区。
+    alias = "\ufeff测试🎧"
+    event = {
+        "raw_event_name": f"Play_vo_{alias}Skin01_{alias}QCast",
+        "category": "测试",
+        "scope": {"kind": "champion", "alias": alias},
+    }
+    long_name = "空\0🎧" * 40000
+    long_row = dict(event, raw_event_name=long_name, scope={"kind": "unknown"})
+    batch = [event, long_row, events[0], event]
+    rows = core.parse_many(batch)
+    markers = core.skill_markers(batch)
+    assert markers == [row["marker"] for row in rows]
+    if web:
+        assert rows == web(batch)
+        assert markers == web({"markers": batch})
+    assert rows[0] == rows[-1] and rows[2] == expected[0]
+    assert rows[0]["marker"] == {
+        "action": "Play",
+        "kind": "vo",
+        "subject": alias + "Skin01",
+        "marker": alias + "Q",
+        "slot": "Q",
+    }
+    assert rows[1]["raw_event_name"] == long_name and rows[1]["marker"] is None
+    for bad in (
+        dict(event, extra=True),
+        dict(event, scope={"kind": "map", "alias": alias}),
+        dict(event, raw_event_name="\ud800"),
+        dict(event, category=None),
+        {"raw_event_name": "", "category": ""},
+    ):
+        invalid = [events[0], bad]
+        try:
+            core.parse_many(invalid)
+        except (ValueError, TypeError):
+            pass
+        else:
+            raise AssertionError(f"Python 未拒绝错误声明 {bad!r}")
+        if web:
+            assert web({"reject": invalid}) is True
+    assert core.parse(events[0]) == expected[0]
+    if web:
+        assert web(events[0]) == expected[0]
+    print(
+        core.__version__,
+        core.CORE_VERSION,
+        core.PROTOCOL,
+        len(events),
+        "fixtures",
+        flush=True,
+    )
+
+
+def main() -> None:
+    """只读核对安装包。输入归档时应在含当前 LAU 的环境中执行。"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archives", type=Path, nargs="*")
+    parser.add_argument(
+        "--python-only", action="store_true", help="仅复核 Python 安装包"
+    )
+    args = parser.parse_args()
+    if args.python_only and args.archives:
+        parser.error("真实归档对照需要同时安装 Python 和 Web 包")
+    verify_distribution()
+    if args.python_only:
+        verify_samples()
+        return
     with subprocess.Popen(
         ["node", str(HERE / "consumer.mjs")],
         stdin=subprocess.PIPE,
@@ -147,71 +230,8 @@ def main() -> None:
             writer.flush()
             return json.loads(reader.readline())
 
-        assert json.loads(reader.readline()) == [core.__version__, core.PROTOCOL]
-        groups = [("dialogue", True), ("item", True), ("item", False)]
-        assert (
-            [core.group_id(*pair) for pair in groups]
-            == web({"groups": groups})
-            == ["interaction", "match", "gameplay"]
-        )
-        assert core.parse_many([]) == web([]) == []
-        assert core.parse(events[0]) == web(events[0]) == expected[0]
-        assert core.parse_many(events) == web(events) == expected
-        assert (
-            core.skill_markers(events)
-            == web({"markers": events})
-            == [row["marker"] for row in expected]
-        )
-        for case in json.loads((HERE / "fixtures/targets.json").read_bytes()):
-            inputs = {"tokens": case["tokens"], "aliases": case["aliases"]}
-            assert (
-                core.resolve_targets(case["tokens"], case["aliases"])
-                == web(inputs)
-                == case["expected"]
-            ), case
-        # 扩容前后的原名、中文主体和标记必须逐字保留，旧结果不引用复用区。
-        alias = "\ufeff测试🎧"
-        event = {
-            "raw_event_name": f"Play_vo_{alias}Skin01_{alias}QCast",
-            "category": "测试",
-            "scope": {"kind": "champion", "alias": alias},
-        }
-        long_name = "空\0🎧" * 40000
-        long_row = dict(event, raw_event_name=long_name, scope={"kind": "unknown"})
-        batch = [event, long_row, events[0], event]
-        rows = core.parse_many(batch)
-        assert rows == web(batch)
-        assert (
-            core.skill_markers(batch)
-            == web({"markers": batch})
-            == [row["marker"] for row in rows]
-        )
-        assert rows[0] == rows[-1] and rows[2] == expected[0]
-        assert rows[0]["marker"] == {
-            "action": "Play",
-            "kind": "vo",
-            "subject": alias + "Skin01",
-            "marker": alias + "Q",
-            "slot": "Q",
-        }
-        assert rows[1]["raw_event_name"] == long_name and rows[1]["marker"] is None
-        for bad in (
-            dict(event, extra=True),
-            dict(event, scope={"kind": "map", "alias": alias}),
-            dict(event, raw_event_name="\ud800"),
-            dict(event, category=None),
-            {"raw_event_name": "", "category": ""},
-        ):
-            invalid = [events[0], bad]
-            try:
-                core.parse_many(invalid)
-            except (ValueError, TypeError):
-                pass
-            else:
-                raise AssertionError(f"Python 未拒绝错误声明 {bad!r}")
-            assert web({"reject": invalid}) is True
-        assert core.parse(events[0]) == web(events[0]) == expected[0]
-        print(core.__version__, core.PROTOCOL, len(events), "fixtures", flush=True)
+        assert json.loads(reader.readline()) == [core.CORE_VERSION, core.PROTOCOL]
+        verify_samples(web)
         for path in args.archives:
             verify_archive(path, web)
     if proc.returncode:

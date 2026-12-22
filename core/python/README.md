@@ -8,6 +8,10 @@ It needs no game files, network access or Python runtime dependencies.
 uv add lol-audio-event-semantics
 ```
 
+Prebuilt wheels cover Windows x64 and Linux (manylinux2014 x86_64 and
+aarch64). On macOS, install Rust, Cargo and the Xcode Command Line Tools
+before building from the source distribution.
+
 ```python
 from lol_audio_event_semantics import parse, resolve_targets, skill_markers
 
@@ -27,6 +31,9 @@ assert skill_markers([event]) == [row["marker"]]
 `parse_many(events)` preserves input order, duplicates and original names.
 Keep the host classification and group when `excluded == "tft"`.
 Verify skin numbers against the current client before displaying them.
+
+For diagnostics, record `__version__` (Python package), `CORE_VERSION` (Rust
+rules) and `PROTOCOL` (data format). The Web package has its own version.
 
 [Full API and build instructions](https://github.com/Virace/lol-event-semantics/tree/main/core)
 · [Source](https://github.com/Virace/lol-event-semantics)

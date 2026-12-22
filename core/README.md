@@ -2,6 +2,14 @@
 
 在本地对一批音频事件做基础分类。**协议 1** 一条输入对应一条结果，保留原名、顺序与重复项。两套包都由本目录的 Rust 代码构建，不读取游戏、插件、联网资源或累计词典。
 
+Python 和 Web 包独立发版。定位问题时分别记录安装包版本、共享规则所在的内核版本以及输入输出协议号。
+
+| 含义 | Python | Web |
+| --- | --- | --- |
+| 当前安装包版本 | `__version__` | `version` |
+| Rust 内核版本 | `CORE_VERSION` | `coreVersion` |
+| 数据协议 | `PROTOCOL` | `protocol` |
+
 精确比对字段的消费者需接纳 `excluded` 等新增键。JS 与 WASM 必须来自同一份 tgz。
 
 ## 下游接入
@@ -9,6 +17,8 @@
 ### Python
 
 标准 CPython 3.10+，无 Python 运行时依赖。用 `uv add lol-audio-event-semantics==0.1.0` 从 [PyPI](https://pypi.org/project/lol-audio-event-semantics/) 安装，导入名为 `lol_audio_event_semantics`。本地联调用 `uv add <wheel 文件路径>` 安装对应平台的 wheel。也可以按后文命令一次性验证，不修改消费工程依赖。
+
+预编译 wheel 覆盖 Windows x64、Linux manylinux2014 x86_64 和 aarch64。macOS 暂不提供预编译包。允许源码构建时，uv 可使用同版本的源码包在本机编译。请先安装 Rust、Cargo 和 Xcode 命令行工具。
 
 ```python
 from lol_audio_event_semantics import Event, parse_many, resolve_targets, skill_markers
@@ -100,7 +110,7 @@ Python 接收字符串序列或事件序列，Web 接收对应的只读数组。
 
 ## 独立构建
 
-从 `core/` 运行。Rust 2024、Cargo 与 wasm32-unknown-unknown 目标，Python 用 uv，Web 使用 Node 和 Aube 2.13.0。发布流程使用 Node 24。平台矩阵、演练和验收见[双包发布流程](../docs/CORE_RELEASE.md)。
+从 `core/` 运行。两个包共用 Rust 2024 和 Cargo。[Python 工作流](../.github/workflows/python-release.yml) 通过 uv 在各目标平台用标准 CPython 3.10 和 3.15 试装 wheel，另用 3.10 从源码包重建并试装。[Web 工作流](../.github/workflows/core-release.yml) 用 wasm32-unknown-unknown、Node 24 和 Aube 2.13.0 构建，再用 npm 安装 tgz。
 
 ```powershell
 cargo fmt --all --check
@@ -114,11 +124,25 @@ aube -C web install --frozen-lockfile --ignore-scripts
 aube -C web run pack:local
 ```
 
-Cargo 的默认成员是 Rust 内核，单独运行 `cargo test --locked` 无需构建 Python 扩展。Aube 使用 `aube-lock.yaml`，从同一个 Cargo 工作区构建并压缩 WASM 与 JS。包版本与内核不符时停止。交付目录为仓库根下的 `dist/core/{python,web}/`。不要将工作区源码或临时依赖作为下游运行时依赖。
+Cargo 的默认成员是 Rust 内核，单独运行 `cargo test --locked` 无需构建 Python 扩展。Aube 使用 `aube-lock.yaml`，从同一个 Cargo 工作区构建并压缩 WASM 与 JS。交付目录为仓库根下的 `dist/core/{python,web}/`。不要将工作区源码或临时依赖作为下游运行时依赖。
 
 ### 安装后复核
 
-以下从仓库根运行，PowerShell 示例使用本次版本和平台。带归档的最后一条仅适用于本机已有对应主仓及其依赖的开发环境，可替换为实际路径。不要从正式发行物导入未随包交付的 LAU 工作台模块。
+从对应发布标签的干净检出目录运行。在仓库根目录只执行目标端的 PowerShell 命令即可。
+
+```powershell
+# Web
+$webVersion = (Get-Content -Raw core/web/package.json | ConvertFrom-Json).version
+npm install --prefix core/tests --ignore-scripts --no-save --no-package-lock --no-audit --no-fund --registry=https://registry.npmjs.org "lol-audio-event-semantics-web@$webVersion"
+node core/tests/consumer.mjs --verify
+
+# Python
+$packages = (cargo metadata --manifest-path core/Cargo.toml --locked --no-deps --format-version 1 | ConvertFrom-Json).packages
+$pythonVersion = ($packages | Where-Object name -eq 'lol-event-core-python').version
+uv run --no-project --isolated --python 3.15 --default-index https://pypi.org/simple --with "lol-audio-event-semantics==$pythonVersion" python -I -B core/tests/verify.py --python-only
+```
+
+本地构建的包按下面的 Windows x64 示例联合复核。联合检查要求内核版本和协议一致，允许包号不同。带归档的最后一条仅适用于本机已有对应主仓及其依赖的开发环境，可替换为实际路径。不要从正式发行物导入未随包交付的 LAU 工作台模块。
 
 ```powershell
 $wheel = (Resolve-Path dist/core/python/lol_audio_event_semantics-0.1.0-cp310-abi3-win_amd64.whl).Path

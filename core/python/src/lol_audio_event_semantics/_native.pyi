@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from . import Analysis, Candidate, Event, Marker
 
 __version__: str
+CORE_VERSION: str
 PROTOCOL: int
 
 def group_id(tag: str, champion: bool) -> str: ...

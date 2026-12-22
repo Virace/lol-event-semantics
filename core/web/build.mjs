@@ -6,12 +6,9 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 
-// npm 与 Cargo 必须标识同一份内核。使用 Cargo 的实际输出目录，兼容自定义 target。
+// 使用 Cargo 的实际输出目录，兼容自定义 target。npm 包号独立于 WASM 内核版本。
 const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--no-deps', '--format-version', '1']));
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-if (metadata.packages.find(p => p.name === 'lol-event-core')?.version !== version) {
-  throw new Error('请先同步 Core 与 npm 版本');
-}
 const target = 'wasm32-unknown-unknown';
 const cargo = process.env.CARGO_HOME || join(homedir(), '.cargo');
 const sysroot = execFileSync('rustc', ['--print', 'sysroot'], { encoding: 'utf8' }).trim();
@@ -20,7 +17,9 @@ const flags = [`--remap-path-prefix=${cargo}=crates`, `--remap-path-prefix=${res
 execFileSync('cargo', ['build', '--locked', '--target', target, '--profile', 'web',
   '--config', `target.${target}.rustflags=${JSON.stringify(flags)}`], { stdio: 'inherit' });
 // 只交付压缩后的 JS 与 WASM，构建工具不进入运行时。
-const js = transformSync(readFileSync('pkg/index.js'), { minify: true, target: 'es2022' }).code;
+const js = transformSync(readFileSync('pkg/index.js'), {
+  minify: true, target: 'es2022', define: { __PACKAGE_VERSION__: JSON.stringify(version) },
+}).code;
 let wasm = readFileSync(join(metadata.target_directory, target, 'web', 'lol_event_core_web.wasm'));
 const module = binaryen.readBinary(wasm);
 const f = binaryen.Features;

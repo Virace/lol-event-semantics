@@ -1,3 +1,5 @@
+declare const __PACKAGE_VERSION__: string;
+
 export type Scope = { kind: 'champion'; alias: string } | { kind: 'map' | 'unknown' };
 export interface Event {
   raw_event_name: string;
@@ -91,7 +93,7 @@ export async function createCore(source: BufferSource | WebAssembly.Module) {
   }
 
   ensure(1);
-  const version = label(0);
+  const coreVersion = label(0);
 
   function groupId(tag: string, champion: boolean): string {
     if (typeof tag !== 'string' || typeof champion !== 'boolean') throw new TypeError('无效的分组参数');
@@ -184,5 +186,5 @@ export async function createCore(source: BufferSource | WebAssembly.Module) {
     return results;
   }
 
-  return { version, protocol: wasm.protocol(), groupId, parseMany, parse, skillMarkers, resolveTargets };
+  return { version: __PACKAGE_VERSION__, coreVersion, protocol: wasm.protocol(), groupId, parseMany, parse, skillMarkers, resolveTargets };
 }

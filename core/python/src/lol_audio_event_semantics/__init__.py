@@ -2,6 +2,7 @@
 
 from typing import Literal, TypedDict
 
+from ._native import CORE_VERSION as CORE_VERSION
 from ._native import PROTOCOL as PROTOCOL
 from ._native import __version__ as __version__
 from ._native import group_id as group_id

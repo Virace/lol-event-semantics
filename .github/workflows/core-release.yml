@@ -1,15 +1,15 @@
-name: Core release
+name: Web release
 
 on:
   workflow_dispatch:
   push:
-    tags: ['core-v[0-9]+.[0-9]+.[0-9]+']
+    tags: ['web-v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
 
 concurrency:
-  group: core-release-${{ github.ref }}
+  group: web-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -34,133 +34,37 @@ jobs:
           version=$(node -p "require('./core/web/package.json').version")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            [[ "$GITHUB_REF" == "refs/tags/core-v$version" ]]
+            [[ "$GITHUB_REF" == "refs/tags/web-v$version" ]]
             git merge-base --is-ancestor HEAD origin/main
           fi
           echo "number=$version" >> "$GITHUB_OUTPUT"
-      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
-        with:
-          enable-cache: false
       - uses: jdx/aube-action@da06c8ebd91a8ac9be3e7a397a631b61cb91063c # v1
         with:
           version: '2.13.0'
-      - name: 检查内核和两端绑定
+      - name: 检查内核和 Web 绑定
         working-directory: core
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo fmt --all --check
-          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo fmt -p lol-event-core -p lol-event-core-web --check
+          cargo clippy -p lol-event-core --all-targets --locked -- -D warnings
           cargo clippy -p lol-event-core-web --target wasm32-unknown-unknown --profile web --locked -- -D warnings
-          cargo test --workspace --locked
-          uvx ruff@0.17.8 check --select E9,F63,F7,F82 python/src tests
-          uvx ruff@0.17.8 format --check python/src tests
-          uvx --python 3.13 mypy@2.3.0 --strict --python-version 3.10 python/src/lol_audio_event_semantics
-      - name: 构建和安装 Web 归档，验证 Python 源码包能独立重建
+          cargo test -p lol-event-core --locked
+      - name: 构建并试装 Web 归档
         env:
           VERSION: ${{ steps.version.outputs.number }}
         run: |
           aube -C core/web install --frozen-lockfile --ignore-scripts
           aube -C core/web run pack:local
           npm install --prefix core/tests --offline --ignore-scripts --no-save --no-package-lock --no-audit --no-fund "$PWD/dist/core/web/lol-audio-event-semantics-web-$VERSION.tgz"
-          uvx maturin@1.17.0 sdist --manifest-path core/python/Cargo.toml --out dist/core/python
-          uv run --no-project --isolated --python 3.10 --with "./dist/core/python/lol_audio_event_semantics-$VERSION.tar.gz" python -I -B core/tests/verify.py
+          node core/tests/consumer.mjs --verify
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: core-web
           path: dist/core/web/lol-audio-event-semantics-web-${{ steps.version.outputs.number }}.tgz
           if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: core-python-sdist
-          path: dist/core/python/lol_audio_event_semantics-${{ steps.version.outputs.number }}.tar.gz
-          if-no-files-found: error
-
-  wheels:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: windows-latest, tag: win_amd64 }
-          - { runner: ubuntu-24.04, tag: 'manylinux*x86_64' }
-          - { runner: ubuntu-24.04-arm, tag: 'manylinux*aarch64' }
-          - { runner: macos-15-intel, tag: 'macosx_*_x86_64' }
-          - { runner: macos-26, tag: 'macosx_*_arm64' }
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: core
-      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
-        with:
-          enable-cache: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: core-web
-          path: dist/core/web
-      - name: 构建 manylinux2014 轮子
-        if: runner.os == 'Linux'
-        run: >-
-          uv run --no-project --python 3.15 --with 'maturin[zig]==1.17.0' --with 'ziglang==0.15.2'
-          maturin build --manifest-path core/python/Cargo.toml --locked --release
-          --zig --compatibility manylinux2014 --out dist/core/python
-      - name: 构建 Windows 或 macOS 轮子
-        if: runner.os != 'Linux'
-        run: >-
-          uv run --no-project --python 3.15 --with maturin==1.17.0
-          maturin build --manifest-path core/python/Cargo.toml --locked --release --out dist/core/python
-      - name: 按平台校验轮子并与同一份 Web 归档对照
-        shell: bash
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          shopt -s nullglob
-          wheels=(dist/core/python/lol_audio_event_semantics-"$VERSION"-cp310-abi3-${{ matrix.tag }}.whl)
-          [[ ${#wheels[@]} == 1 ]]
-          npm install --prefix core/tests --offline --ignore-scripts --no-save --no-package-lock --no-audit --no-fund "$PWD/dist/core/web/lol-audio-event-semantics-web-$VERSION.tgz"
-          for py in 3.10 3.15; do
-            uv run --no-project --isolated --python "$py" --with "./${wheels[0]}" python -I -B core/tests/verify.py
-          done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: core-python-${{ matrix.runner }}
-          path: dist/core/python/*.whl
-          if-no-files-found: error
-
-  pypi:
-    needs: [build, wheels]
-    if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    environment: pypi
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          pattern: core-python-*
-          merge-multiple: true
-          path: dist
-      - name: 核对五个轮子和一个源码包
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          shopt -s nullglob
-          prefix="dist/lol_audio_event_semantics-$VERSION"
-          files=(dist/*)
-          wheels=("$prefix"-cp310-abi3-*.whl)
-          [[ ${#files[@]} == 6 && ${#wheels[@]} == 5 && -f "$prefix.tar.gz" ]]
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
-        with:
-          packages-dir: dist/
 
   npm:
-    needs: [build, wheels]
+    needs: build
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     environment: npm

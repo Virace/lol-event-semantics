@@ -24,7 +24,7 @@
 
 ## 常用门禁
 
-- 内核按[独立构建与双端复核](core/README.md#独立构建)执行。平台矩阵、演练和验收见[双包发布流程](docs/CORE_RELEASE.md)。迁移顺序见[迁移清单](docs/MIGRATION.md)。
+- 内核开发按[独立构建与双端复核](core/README.md#独立构建)执行。获准发版后，按目标包推送新标签，[Web](.github/workflows/core-release.yml) 用 `web-vX.Y.Z`，[Python](.github/workflows/python-release.yml) 用 `python-vX.Y.Z`。各自发布、回读和试装，无需提前手动演练。共享内核变更仍须对照两端。迁移顺序见[迁移清单](docs/MIGRATION.md)。
 - 独立插件构建：`uv run --python 3.15 enhancement/scripts/build_event_plugin.py`
 - 插件复核按[独立调用与归档对照](docs/EVENT_PLUGIN.md#验证一次更新)执行，保留基准 CSV 和同名多条声明。
 - 以下 Python 检查在 enhancement 工程中运行。V1 的历史复核不阻塞内核与增强。

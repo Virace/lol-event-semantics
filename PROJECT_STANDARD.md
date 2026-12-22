@@ -14,11 +14,20 @@
 
 从 `core/` 运行 `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked`。单独核对 Rust 规则只需 `cargo test --locked`。修改协议、规则或绑定时按[独立构建与安装后复核](core/README.md#独立构建)核对 wheel 和 npm 包。Python 绑定与核验工具在 core 目录运行 `uvx ruff@0.17.8 check --select E9,F63,F7,F82 python/src tests`、`uvx ruff@0.17.8 format --check python/src tests` 与 `uvx --python 3.13 mypy@2.3.0 --strict --python-version 3.10 python/src/lol_audio_event_semantics`。
 
-Python 交付使用 PyO3、maturin 和 cp310-abi3。Web 通过 Aube 2.13.0 锁定依赖、构建与打包。WASM 单独运行 `cargo clippy -p lol-event-core-web --target wasm32-unknown-unknown --profile web --locked -- -D warnings`。在根目录运行 `actionlint .github/workflows/core-release.yml`。按[双包发布流程](docs/CORE_RELEASE.md)核实五个平台、源码包和 Web 归档。手动演练不上传到注册表。正式标签通过验证后由同一工作流发布到 PyPI 和 npm。
+Python 交付使用 PyO3、maturin 和 cp310-abi3。Web 通过 Aube 2.13.0 锁定依赖、构建与打包。WASM 单独运行 `cargo clippy -p lol-event-core-web --target wasm32-unknown-unknown --profile web --locked -- -D warnings`。在根目录运行 `actionlint .github/workflows/core-release.yml .github/workflows/python-release.yml` 检查工作流。
+
+发版前核对目标包号、注册表、可信发布绑定和已进入 `main` 的提交。获准后只推送目标包的新标签。手动运行仅构建和验证。两端各自通过 OIDC 上传本次运行试装过的归档。
+
+| 发行物 | 包号来源 | 标签 | 工作流与环境 |
+| --- | --- | --- | --- |
+| npm | `core/web/package.json` | `web-vX.Y.Z` | [core-release.yml](.github/workflows/core-release.yml) · `npm` |
+| PyPI | `core/python/Cargo.toml` | `python-vX.Y.Z` | [python-release.yml](.github/workflows/python-release.yml) · `pypi` |
+
+核对目标发布作业、公开版本和归档。Web 检查 `latest`、来源证明与 tgz，Python 检查矩阵中每个目标的 wheel 和源码包。逐个比对公开下载与工作流归档，再从对应注册表[独立试装](core/README.md#安装后复核)。重试前先回读注册表，避免重复上传。
 
 规则和绑定变化须保持两端高吞吐与小体积。在同一份真实声明上检查 Python 与 Web 单条、批量耗时和 WASM、JS 实际传输字节。报告明确样本、版本、压缩算法、波动和取舍。扩展大类时将共享语料中的跨版本证据、反例和旧标签对照放在维护侧，保留独立分类能力。
 
-协议样例固定在 core/tests/fixtures。迁移结果要对照最新 LAU，保留完整原名、重数、独立标记及空值。分别核对主动排除和普通未命中、候选和宿主确认结果。轻量检索逐条对照完整 marker。双端包号与协议号一致，旧入口切换另按[基线](docs/LAU_BASELINE.md)验收。修改 Rust 和 TypeScript 后同步核对两端公开类型及[接入文档](core/README.md)。双包遵循 AGPL-3.0-only。根目录 LICENSE、NOTICE 变更时同步 core/python 和 core/web 下的副本。安装复核比对许可元数据、正文及 Python 第三方声明。
+协议样例固定在 core/tests/fixtures。迁移结果要对照最新 LAU，保留完整原名、重数、独立标记及空值。分别核对主动排除和普通未命中、候选和宿主确认结果。轻量检索逐条对照完整 marker。各包号分别与安装元数据一致。共享内核版本取自 `core/Cargo.toml`，Rust 包号变动时同步 `core/Cargo.lock`。联合对照要求两端使用同一内核版本和协议号。旧入口切换另按[基线](docs/LAU_BASELINE.md)验收。修改 Rust 和 TypeScript 后同步核对两端公开类型及[接入文档](core/README.md)。双包遵循 AGPL-3.0-only。根目录 LICENSE、NOTICE 变更时同步 core/python 和 core/web 下的副本。安装复核比对许可元数据、正文及 Python 第三方声明。
 
 ### Python 维护工程
 

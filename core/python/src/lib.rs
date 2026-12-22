@@ -137,7 +137,8 @@ mod _native {
 
     #[pymodule_init]
     fn init(module: &Bound<'_, PyModule>) -> PyResult<()> {
-        module.add("__version__", lol_event_core::VERSION)?;
+        module.add("__version__", env!("CARGO_PKG_VERSION"))?;
+        module.add("CORE_VERSION", lol_event_core::VERSION)?;
         module.add("PROTOCOL", lol_event_core::PROTOCOL)
     }
 

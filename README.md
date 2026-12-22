@@ -13,6 +13,8 @@ Python 和 WebAssembly 共用一个 Rust 内核。基础解析离线运行，不
 | [Python](core/python/README.md) | `uv add lol-audio-event-semantics==0.1.0` | 标准 CPython 3.10+，导入 `lol_audio_event_semantics`，支持单条与批量调用 |
 | [Web](core/web/README.md) | `npm install lol-audio-event-semantics-web@0.1.0` | `createCore` 加载随包 WASM，包含 ES 模块和 TypeScript 类型 |
 
+Python 提供 Windows x64 和 Linux x86_64、aarch64 的预编译 wheel。macOS 可从源码包构建，需准备 Rust、Cargo 和系统编译工具。详见[安装说明](core/README.md#python)。
+
 ### 调用示例
 
 ```python
@@ -49,7 +51,7 @@ aube -C core/web install --frozen-lockfile --ignore-scripts
 aube -C core/web run pack:local
 ```
 
-本地构建使用 uv、Cargo、`wasm32-unknown-unknown`、Node 和 Aube 2.13.0。用[安装后复核](core/README.md#安装后复核)验证独立安装包。维护者可查看[性能与体积](docs/LAU_BASELINE.md#性能与体积)和[双包发布流程](docs/CORE_RELEASE.md)。
+本地构建使用 uv、Cargo、`wasm32-unknown-unknown`、Node 和 Aube 2.13.0。用[安装后复核](core/README.md#安装后复核)验证独立安装包。维护者可查看[性能与体积](docs/LAU_BASELINE.md#性能与体积)。[Web](.github/workflows/core-release.yml) 和 [Python](.github/workflows/python-release.yml) 分别由 `web-vX.Y.Z` 和 `python-vX.Y.Z` 标签触发，包号独立，均可追溯到共享内核版本。
 
 两版共 203,540 条英雄声明中，1,474 条只有分类槽位，没有技能检索标记。另有 68,855 条真实地图声明，其中 32,387 条明确排除。其余地图声明的基础分类与 LAU 一致。见[逐行复核](docs/LAU_BASELINE.md)与[分端迁移](docs/MIGRATION.md)。
 

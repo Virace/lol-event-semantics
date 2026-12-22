@@ -33,12 +33,12 @@ V1 的生成器摘要包含脚本目录里非代码文件、源码、项目配�
 ## P2 和 P3　先让两端得到同一份基础结果
 
 1. Rust 只读声明，先按可信范围分派。英雄先试独立技能标记，再解析主体、完整动作段和候选。地图先判 HUD 和系统来源。禁止拿检索证据和分类槽位互相补空。
-2. 将一批输入按原顺序传到同一 Rust 实现。Python 和 Web 各自维护类型、错误转换与加载方式。可独立安装 wheel 或 npm 包，统一报告软件与协议版本。空批返回空数组，未知项仍占位。
+2. 将一批输入按原顺序传到同一 Rust 实现。Python 和 Web 各自维护类型、错误转换与加载方式。可独立安装 wheel 或 npm 包，分别报告包号、共享内核版本和协议号。空批返回空数组，未知项仍占位。
 3. 在没有增强包的环境里核实已安装版本、单条与批量输出、同名多声明、缺资料和误判反例。按 [LAU 基线](LAU_BASELINE.md) 重算原始 CSV，对照每个字段和顺序。地图另取样本，独立记录验证范围。
 
 ### P3 包名与交付状态
 
-首版 0.1.0 的 Rust 实现、两端本地包和[完整归档复核](LAU_BASELINE.md)已完成。首版前的内部试包 `lol_event_core` 和 `lol-event-core-web` 不再使用。Python 改用 `lol_audio_event_semantics`，Web 改用 `lol-audio-event-semantics-web`。标签构建、注册表版本和安装核对见[发布手册](CORE_RELEASE.md)。此阶段无须在下游修改依赖。
+首版 0.1.0 已完成[真实声明对照](LAU_BASELINE.md)。Python 安装包名为 `lol-audio-event-semantics`，导入名为 `lol_audio_event_semantics`。Web 包名为 `lol-audio-event-semantics-web`。首版前的内部试包 `lol_event_core` 和 `lol-event-core-web` 不再使用。两个包可以单独升级。按目标端从 PyPI 或 npm [安装复核](../core/README.md#安装后复核)。此阶段无须在下游修改依赖。
 
 ## P4　分端接入与回退
 

@@ -6,7 +6,8 @@
 
 | 目录 | 维护入口 |
 | --- | --- |
-| [.github/workflows/core-release.yml](.github/workflows/core-release.yml) | 构建、验证和发布 Python 与 Web 包。见[双包发布流程](docs/CORE_RELEASE.md) |
+| [.github/workflows/core-release.yml](.github/workflows/core-release.yml) | `web-vX.Y.Z` 触发 Web 构建、试装及 npm 发布 |
+| [.github/workflows/python-release.yml](.github/workflows/python-release.yml) | `python-vX.Y.Z` 触发源码包重建、Windows 和 Linux wheel 试装及 PyPI 发布 |
 | [LICENSE](LICENSE) 和 [NOTICE](NOTICE) | 全仓原创内容的 AGPL-3.0-only 正文、来源与自愿请求。两端包各带一份，Python 另带[第三方声明](core/python/THIRD_PARTY_NOTICES) |
 | [core](core/README.md) | Cargo 工作区。src 为唯一基础分类逻辑，python 与 web 生成双绑定，tests 验证同一份协议样本 |
 | [enhancement](enhancement/README.md) | 可选插件及归档工具，独立 uv 工程 |

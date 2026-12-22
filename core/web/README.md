@@ -31,6 +31,10 @@ In a browser, pass the same asset as an ArrayBuffer to `createCore`.
 Keep the host classification and group for `excluded === 'tft'`.
 Verify skin numbers against the current client before displaying them.
 
+For diagnostics, record `core.version` (npm package), `core.coreVersion`
+(Rust rules) and `core.protocol` (data format). The Python package has its
+own version.
+
 [Browser example, API and build instructions](https://github.com/Virace/lol-event-semantics/tree/main/core)
 · [Source](https://github.com/Virace/lol-event-semantics)
 · [AGPL-3.0-only](https://github.com/Virace/lol-event-semantics/blob/main/LICENSE)

@@ -1,0 +1,132 @@
+name: Python release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['python-v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted && github.repository == 'Virace/lol-event-semantics')
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: core
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+        with:
+          enable-cache: false
+      - id: version
+        name: 核对包版本与标签来源
+        run: |
+          version=$(cargo metadata --manifest-path core/Cargo.toml --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "lol-event-core-python") | .version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF" == "refs/tags/python-v$version" ]]
+            git merge-base --is-ancestor HEAD origin/main
+          fi
+          echo "number=$version" >> "$GITHUB_OUTPUT"
+      - name: 检查内核和 Python 绑定
+        working-directory: core
+        run: |
+          cargo fmt -p lol-event-core -p lol-event-core-python --check
+          cargo clippy -p lol-event-core -p lol-event-core-python --all-targets --locked -- -D warnings
+          cargo test -p lol-event-core -p lol-event-core-python --locked
+          uvx ruff@0.17.8 check --select E9,F63,F7,F82 python/src tests
+          uvx ruff@0.17.8 format --check python/src tests
+          uvx --python 3.13 mypy@2.3.0 --strict --python-version 3.10 python/src/lol_audio_event_semantics
+      - name: 从 Python 源码包重建并试装
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          uvx maturin@1.17.0 sdist --manifest-path core/python/Cargo.toml --out dist/core/python
+          uv run --no-project --isolated --python 3.10 --with "./dist/core/python/lol_audio_event_semantics-$VERSION.tar.gz" python -I -B core/tests/verify.py --python-only
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-python-sdist
+          path: dist/core/python/lol_audio_event_semantics-${{ steps.version.outputs.number }}.tar.gz
+          if-no-files-found: error
+
+  wheels:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, tag: win_amd64 }
+          - { runner: ubuntu-24.04, tag: 'manylinux*x86_64' }
+          - { runner: ubuntu-24.04-arm, tag: 'manylinux*aarch64' }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: core
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+        with:
+          enable-cache: false
+      - name: 构建 manylinux2014 轮子
+        if: runner.os == 'Linux'
+        run: >-
+          uv run --no-project --python 3.15 --with 'maturin[zig]==1.17.0' --with 'ziglang==0.15.2'
+          maturin build --manifest-path core/python/Cargo.toml --locked --release
+          --zig --compatibility manylinux2014 --out dist/core/python
+      - name: 构建 Windows 轮子
+        if: runner.os == 'Windows'
+        run: >-
+          uv run --no-project --python 3.15 --with maturin==1.17.0
+          maturin build --manifest-path core/python/Cargo.toml --locked --release --out dist/core/python
+      - name: 按平台校验并试装轮子
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          shopt -s nullglob
+          wheels=(dist/core/python/lol_audio_event_semantics-"$VERSION"-cp310-abi3-${{ matrix.tag }}.whl)
+          [[ ${#wheels[@]} == 1 ]]
+          for py in 3.10 3.15; do
+            uv run --no-project --isolated --python "$py" --with "./${wheels[0]}" python -I -B core/tests/verify.py --python-only
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-python-${{ matrix.runner }}
+          path: dist/core/python/*.whl
+          if-no-files-found: error
+
+  pypi:
+    needs: [build, wheels]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: core-python-*
+          merge-multiple: true
+          path: dist
+      - name: 核对三个轮子和一个源码包
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          shopt -s nullglob
+          prefix="dist/lol_audio_event_semantics-$VERSION"
+          files=(dist/*)
+          wheels=("$prefix"-cp310-abi3-*.whl)
+          [[ ${#files[@]} == 4 && ${#wheels[@]} == 3 && -f "$prefix.tar.gz" ]]
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          packages-dir: dist/
