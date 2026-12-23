@@ -16,7 +16,7 @@
 
 Python 交付使用 PyO3、maturin 和 cp310-abi3。Web 通过 Aube 2.13.0 锁定依赖、构建与打包。WASM 单独运行 `cargo clippy -p lol-event-core-web --target wasm32-unknown-unknown --profile web --locked -- -D warnings`。在根目录运行 `actionlint .github/workflows/core-release.yml .github/workflows/python-release.yml` 检查工作流。
 
-发版前核对目标包号、注册表、可信发布绑定和已进入 `main` 的提交。获准后只推送目标包的新标签。手动运行仅构建和验证。两端各自通过 OIDC 上传本次运行试装过的归档。
+发版前核对目标包号、注册表、可信发布绑定和已进入 `main` 的提交。获准后只推送目标包的新标签。手动运行默认仅构建和验证。补发 Python 0.1.0 的 macOS ARM64 wheel 只用[专用分支](docs/CORE_RELEASE.md)，保持原标签和版本不变。两端各自通过 OIDC 上传本次运行试装过的归档。
 
 | 发行物 | 包号来源 | 标签 | 工作流与环境 |
 | --- | --- | --- | --- |

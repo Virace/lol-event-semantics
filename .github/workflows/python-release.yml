@@ -13,8 +13,67 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  macos-arm64:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/ci/macos-arm64-python-0.1.0' && github.repository == 'Virace/lol-event-semantics'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/python-v0.1.0
+          persist-credentials: false
+          sparse-checkout: core
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+        with:
+          enable-cache: false
+      - name: 从原标签构建并在两版 CPython 上验证
+        shell: bash
+        run: |
+          [[ "$(git rev-parse HEAD)" == 1a161615acee0fe611fcec6a7c85aee9e876e978 ]]
+          [[ "$(uname -m)" == arm64 ]]
+          uv run --no-project --python 3.15 --with maturin==1.17.0 \
+            maturin build --manifest-path core/python/Cargo.toml --locked --release --out dist
+          shopt -s nullglob
+          wheels=(dist/lol_audio_event_semantics-0.1.0-cp310-abi3-macosx_*_arm64.whl)
+          [[ ${#wheels[@]} == 1 ]]
+          for py in 3.10 3.15; do
+            uv run --no-project --isolated --python "$py" --with "./${wheels[0]}" python -I -B core/tests/verify.py --python-only
+          done
+          shasum -a 256 "${wheels[0]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-0.1.0-macos-arm64
+          path: dist/lol_audio_event_semantics-0.1.0-cp310-abi3-macosx_*_arm64.whl
+          if-no-files-found: error
+
+  publish-macos-arm64:
+    needs: macos-arm64
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: python-0.1.0-macos-arm64
+          path: dist
+      - name: 确认原源码包摘要与待补平台
+        shell: bash
+        run: |
+          shopt -s nullglob dotglob
+          files=(dist/*)
+          [[ ${#files[@]} == 1 ]]
+          [[ "${files[0]}" =~ ^dist/lol_audio_event_semantics-0\.1\.0-cp310-abi3-macosx_[0-9]+_[0-9]+_arm64\.whl$ ]]
+          curl -fsS https://pypi.org/pypi/lol-audio-event-semantics/0.1.0/json |
+            jq -e '(.urls | any(.packagetype == "sdist" and .digests.sha256 == "091e1ce1d65bfde7fcaa31f8ad67c597ecc7f536dfa00d3655e3d88bb5baf7f2"))
+              and (.urls | all(.filename | test("macosx_.*(arm64|universal2)") | not))'
+          sha256sum "${files[0]}"
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          packages-dir: dist/
+
   build:
-    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted && github.repository == 'Virace/lol-event-semantics')
+    if: (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/ci/macos-arm64-python-0.1.0') || (github.event_name == 'push' && github.event.created && !github.event.deleted && github.repository == 'Virace/lol-event-semantics')
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.number }}
