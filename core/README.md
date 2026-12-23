@@ -112,6 +112,14 @@ Python 接收字符串序列或事件序列，Web 接收对应的只读数组。
 
 从 `core/` 运行。两个包共用 Rust 2024 和 Cargo。[Python 工作流](../.github/workflows/python-release.yml) 通过 uv 在各目标平台用标准 CPython 3.10 和 3.15 试装 wheel，另用 3.10 从源码包重建并试装。[Web 工作流](../.github/workflows/core-release.yml) 用 wasm32-unknown-unknown、Node 24 和 Aube 2.13.0 构建，再用 npm 安装 tgz。
 
+**Apple Silicon 构建与重试**
+
+[macOS ARM64 工作流](../.github/workflows/macos-arm.yml)先请求 GitHub 机器。手动运行主工作流时，`arm_queue_minutes` 可设为 1 至 60，默认 5。只有首次排队超时、确认取消且从未分配机器时，才请求一次 Codemagic M2。两处执行同一份[构建脚本](../.github/scripts/arm_build.sh)。GitHub 核对提交、SHA-256、文件集合和 ARM64 架构后再归集。已开始的编译、测试或校验失败会停止发布。
+
+启用时，默认分支须包含调度工作流。在 GitHub 设置环境 `macos-arm-retry` 的等待时间为 120 分钟。使用 M2 时，在 Codemagic 个人账户关联本仓的 [codemagic.yaml](../codemagic.yaml)，在 GitHub Actions 配置变量 `CODEMAGIC_APP_ID` 和密钥 `CODEMAGIC_API_TOKEN`。缺少令牌、免费分钟耗尽或 M2 排队 30 分钟仍未启动时，回到 GitHub，每隔至少两小时重试，最多三次。未配置等待时间时脚本拒绝提前重试。Codemagic 只负责编译和验证，上传权限仍在 GitHub。
+
+Python 正式发布归集一个源码包和四个 wheel，覆盖 Windows x64、Linux x86_64 和 aarch64、macOS arm64。Apple Silicon 用 Python 3.10 与 3.15 分别运行 `core/tests/verify.py --python-only`。
+
 ```powershell
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings

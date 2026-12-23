@@ -2,6 +2,11 @@ name: Python release
 
 on:
   workflow_dispatch:
+    inputs:
+      arm_queue_minutes:
+        description: "Minutes to wait for a GitHub ARM64 runner (1–60)"
+        type: string
+        default: "5"
   push:
     tags: ['python-v[0-9]+.[0-9]+.[0-9]+']
 
@@ -104,8 +109,21 @@ jobs:
           path: dist/core/python/*.whl
           if-no-files-found: error
 
-  pypi:
+  apple-silicon:
     needs: [build, wheels]
+    permissions:
+      actions: write
+      contents: read
+    uses: ./.github/workflows/macos-arm.yml
+    with:
+      source_sha: ${{ github.sha }}
+      version: ${{ needs.build.outputs.version }}
+      queue_minutes: ${{ inputs.arm_queue_minutes || '5' }}
+    secrets:
+      CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+
+  pypi:
+    needs: [build, wheels, apple-silicon]
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     environment: pypi
@@ -118,7 +136,7 @@ jobs:
           pattern: core-python-*
           merge-multiple: true
           path: dist
-      - name: 核对三个轮子和一个源码包
+      - name: 核对四个平台的轮子和一个源码包
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
@@ -126,7 +144,11 @@ jobs:
           prefix="dist/lol_audio_event_semantics-$VERSION"
           files=(dist/*)
           wheels=("$prefix"-cp310-abi3-*.whl)
-          [[ ${#files[@]} == 4 && ${#wheels[@]} == 3 && -f "$prefix.tar.gz" ]]
+          [[ ${#files[@]} == 5 && ${#wheels[@]} == 4 && -f "$prefix.tar.gz" ]]
+          for tag in 'win_amd64' 'manylinux*x86_64' 'manylinux*aarch64' 'macosx_*_arm64'; do
+            matches=("$prefix"-cp310-abi3-$tag.whl)
+            [[ ${#matches[@]} == 1 ]]
+          done
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           packages-dir: dist/
