@@ -13,7 +13,7 @@ Python 和 WebAssembly 共用一个 Rust 内核。基础解析离线运行，不
 | [Python](core/python/README.md) | `uv add lol-audio-event-semantics==0.1.0` | 标准 CPython 3.10+，导入 `lol_audio_event_semantics`，支持单条与批量调用 |
 | [Web](core/web/README.md) | `npm install lol-audio-event-semantics-web@0.1.0` | `createCore` 加载随包 WASM，包含 ES 模块和 TypeScript 类型 |
 
-Python 提供 Windows x64 和 Linux x86_64、aarch64 的预编译 wheel。macOS 可从源码包构建，需准备 Rust、Cargo 和系统编译工具。详见[安装说明](core/README.md#python)。
+Python 0.1.0 提供 Windows x64、Linux x86_64 和 aarch64、macOS Apple Silicon 的预编译 wheel。详见[安装说明](core/README.md#python)。
 
 ### 调用示例
 

@@ -18,7 +18,7 @@ Python 和 Web 包独立发版。定位问题时分别记录安装包版本、�
 
 标准 CPython 3.10+，无 Python 运行时依赖。用 `uv add lol-audio-event-semantics==0.1.0` 从 [PyPI](https://pypi.org/project/lol-audio-event-semantics/) 安装，导入名为 `lol_audio_event_semantics`。本地联调用 `uv add <wheel 文件路径>` 安装对应平台的 wheel。也可以按后文命令一次性验证，不修改消费工程依赖。
 
-预编译 wheel 覆盖 Windows x64、Linux manylinux2014 x86_64 和 aarch64。macOS 暂不提供预编译包。允许源码构建时，uv 可使用同版本的源码包在本机编译。请先安装 Rust、Cargo 和 Xcode 命令行工具。
+0.1.0 预编译 wheel 覆盖 Windows x64、Linux manylinux2014 x86_64 和 aarch64、macOS 11 及以上的 Apple Silicon。若旧版锁文件尚未收录后补的 macOS wheel，可在使用方执行 `uv lock --no-cache --upgrade-package 'lol-audio-event-semantics==0.1.0'` 并检查变更。macOS Intel 从源码构建时需准备 Rust、Cargo 和 Xcode 命令行工具。
 
 ```python
 from lol_audio_event_semantics import Event, parse_many, resolve_targets, skill_markers
