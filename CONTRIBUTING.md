@@ -117,9 +117,8 @@ uv run python -m pytest
 uv run lookup-normalized-event --event <事件名> --mode main
 ```
 
-验收标准：静态与类型门禁通过、0 error、棘轮不恶化（改善更好）、
-pytest 全绿、抽查文案自然无歧义。只改文档或不影响生成数据的工具配置时，
-可按 `PROJECT_STANDARD.md` 的分层门禁省略完整刷新，但必须说明未运行。
+复核历史生成链时，按原版要求检查静态分析、类型检查和 pytest 结果，确认校验无错误、质量棘轮未退化，并抽查文案是否自然、无歧义。
+只改历史文档或不影响生成数据的工具配置时，可按快照内 `PROJECT_STANDARD.md` 的分层门禁省略完整刷新并说明原因。
 
 ## 什么不建议在 PR 里改
 

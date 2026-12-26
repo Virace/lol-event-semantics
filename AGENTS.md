@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓维护《英雄联盟》音频事件的[基础语义内核与长期语义增强](docs/PROJECT_DIRECTION.md)。内核独立发版，Python 与 Web/WASM 共用。现有[独立插件](docs/EVENT_PLUGIN.md)只提供可选增强。V1 工程已停用，旧工具与审核决定按[固定快照](docs/V1_INVENTORY.md)追溯。本地包可用于联调。发包以注册表回读与试装为准，LAU 切换和 Cloudflare 分发需分别核验。
+本仓维护《英雄联盟》音频事件的[基础语义内核与长期语义增强](docs/PROJECT_DIRECTION.md)。内核独立发版，Python 与 Web/WASM 共用。现有[独立插件](docs/EVENT_PLUGIN.md)只提供可选增强。V1 工程已移除，按[固定快照](docs/V1_INVENTORY.md)追溯旧工具与审核决定。本地包可用于联调。发包以注册表回读与试装为准，LAU 切换和 Cloudflare 分发需分别核验。
 
 ## 适用范围
 

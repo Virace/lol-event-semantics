@@ -62,7 +62,7 @@ uv run python -m pytest tests/ -q
 Pop-Location
 ```
 
-`ruff format` 必须在命令尾传入本次修改的 Python 文件路径；未经单独授权，不运行无路径的全仓库格式化。提交或交付前在本地执行锁定依赖同步、Ruff、mypy 和 pytest。仅 V1 采集和部署工作流停用，旧模板保留在 v1/.github。完整刷新会写入被忽略的 `dist/`，成本高于默认测试，只在规则、参考数据、normalized contract 或发布产物受影响时运行。
+`ruff format` 必须在命令尾传入本次修改的 Python 文件路径；未经单独授权，不运行无路径的全仓库格式化。提交或交付前在本地执行锁定依赖同步、Ruff、mypy 和 pytest。旧采集和部署模板只保存在[历史快照](docs/V1_INVENTORY.md#取回旧工程)的 `v1/.github/` 中。历史完整刷新会写入快照下的 `dist/`，只在复核旧规则、参考数据、normalized contract 或发布产物时运行。
 
 ## 3. 代码组织
 

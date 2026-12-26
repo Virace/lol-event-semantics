@@ -96,7 +96,7 @@ uv run --no-project --python 3.15 python -I -S -B dist/plugin/event_plugin.py Lu
 
 ## 追溯 V1
 
-原始资料、审核索引、现场采集和参考更新已迁到 [knowledge](knowledge/README.md)。当前内核、增强和来源工具均可独立于 V1 运行。查旧样本、审核决定或旧消费包时，按[历史清单](docs/V1_INVENTORY.md)取回首发快照 `1a161615`。本机旧归档和批准指针需另行保留。
+旧数据工程已从当前源码移除。原始资料、审核索引、现场采集和参考更新见 [knowledge](knowledge/README.md)。来源工具和增强各用自己的 uv 环境，无需激活旧仓库根目录的 `.venv`。查旧样本、审核决定或旧消费包时，按[历史清单](docs/V1_INVENTORY.md)取回首发快照 `1a161615`。本机旧归档和批准指针需另行保留。
 
 ## 许可与来源
 
