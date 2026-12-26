@@ -1,0 +1,49 @@
+[project]
+name = "lol-event-sources"
+version = "0.1.0"
+description = "League of Legends audio declarations and reference source tools."
+requires-python = ">=3.12"
+readme = "README.md"
+dependencies = [
+    "ruamel-yaml>=0.19.1",
+    "ruamel-yaml-clib>=0.2.15",
+]
+
+[project.optional-dependencies]
+download = [
+    "league-tools>=1.2.0",
+    "riotmanifest>=2.4.3",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.3.0",
+    "pytest>=8",
+    "ruff>=0.16.0",
+]
+
+[tool.uv]
+# 上游撤回了 zstd 1.5.7.3，采集工具沿用已验证的依赖版本。
+constraint-dependencies = ["zstd==1.5.7.2"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+show_error_codes = true
+files = ["src"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lol_event_sources"]

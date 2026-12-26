@@ -49,9 +49,10 @@ def _spell_rule(rules: dict[str, Any], actor: str, key: str, *, prefix: str | No
     return rule
 
 
-def _champions(root: Path, aliases: dict[str, list[str]]) -> tuple[dict[str, str], dict[str, dict[str, str | None]]]:
+def _champions(
+    root: Path, reference: Path, aliases: dict[str, list[str]]
+) -> tuple[dict[str, str], dict[str, dict[str, str | None]]]:
     """按常规英雄名单收集全名和所有技能来源，局部封锁多解 ID。"""
-    reference = root.parent / "knowledge" / "reference"
     files = sorted((reference / "champions").glob("*.yaml"))
     manifest = read_yaml(reference / "manifest.yaml")
     if not files or manifest["schema_version"] != SCHEMA_VERSION or len(files) != manifest["entities"]["champions"]:
@@ -196,13 +197,13 @@ def _targets(spec: dict[str, Any], labels: dict[str, Any]) -> dict[str, dict[str
     return targets
 
 
-def _assemble(root: Path) -> dict[str, Any]:
+def _assemble(root: Path, reference: Path) -> dict[str, Any]:
     """从已选择的词表构造独立包，拒绝会发生静默覆盖的拼写。"""
     spec = read_yaml(root / "data" / "event-plugin.yaml")
     phases = read_yaml(root.parent / "knowledge" / "rules" / "phases.yaml")["phases"]
     labels = read_yaml(root.parent / "knowledge" / "rules" / "display_labels.yaml")
     words = read_yaml(root.parent / "knowledge" / "rules" / "normalization.yaml")["word_labels"]
-    champions, spells = _champions(root, spec["spell_aliases"])
+    champions, spells = _champions(root, reference, spec["spell_aliases"])
     shared = {token: phases[token]["key"] for token in spec["tails"]}
     spell_tails = dict(spec["spell_tails"])
     for token in (*spec["tails"], *spec["spell_phases"]):
@@ -259,10 +260,10 @@ def build_data(root: Path) -> bytes:
     return _checked_package(root)[0]
 
 
-def _checked_package(root: Path) -> tuple[bytes, event_plugin.EventPlugin]:
+def _checked_package(root: Path, reference: Path | None = None) -> tuple[bytes, event_plugin.EventPlugin]:
     """从同一份字节取得内容和修订，避免重复解析数据包。"""
     try:
-        pack = _assemble(root)
+        pack = _assemble(root, reference or root.parent / "knowledge/reference")
         data = json.dumps(pack, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
             "utf-8"
         )
@@ -302,6 +303,18 @@ def _archive(output: Path, data: bytes, plugin: event_plugin.EventPlugin) -> byt
     return manifest
 
 
+def _write_plugin(output: Path, data: bytes, plugin: event_plugin.EventPlugin) -> Path:
+    """普通构建与试构建使用同一份读取器和修订格式。"""
+    reader = Path(event_plugin.__file__)
+    output.mkdir(parents=True, exist_ok=True)
+    manifest = _archive(output, data, plugin)
+    # 旧调用方仍可直接读取原路径。需要核对版本的调用方最后才会看到新清单。
+    _replace(output / reader.name, reader.read_bytes())
+    _replace(output / "zh_CN.json", data)
+    _replace(output / "zh_CN.manifest.json", manifest)
+    return output / "zh_CN.json"
+
+
 def build_plugin(root: Path) -> Path:
     """保留独立修订，在校验后更新 dist/plugin 的读取器、数据与清单。
 
@@ -311,13 +324,21 @@ def build_plugin(root: Path) -> Path:
     Returns:
         已生成的中文包文件路径。
     """
-    data, plugin = _checked_package(root)
-    reader = Path(event_plugin.__file__)
-    output = root.parent / "dist" / "plugin"
-    output.mkdir(parents=True, exist_ok=True)
-    manifest = _archive(output, data, plugin)
-    # 旧调用方仍可直接读取原路径。需要核对版本的调用方最后才会看到新清单。
-    _replace(output / reader.name, reader.read_bytes())
-    _replace(output / "zh_CN.json", data)
-    _replace(output / "zh_CN.manifest.json", manifest)
+    return _write_plugin(root.parent / "dist/plugin", *_checked_package(root))
+
+
+def preview_plugin(root: Path, reference: Path, output: Path) -> Path:
+    """用参考候选试构建，禁止写入源目录、当前插件或已保留的试构建。"""
+    if output.exists() or output.is_symlink():
+        raise ValueError("试构建须指定新的输出目录")
+    output = output.resolve()
+    inputs = (reference, root, root.parent / "knowledge", root.parent / "dist/plugin")
+    if any(output.is_relative_to(path.resolve()) for path in inputs):
+        raise ValueError("请在源码、参考和当前插件目录之外试构建")
+    data, plugin = _checked_package(root, reference)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as temporary:
+        stage = Path(temporary) / "preview"
+        _write_plugin(stage, data, plugin)
+        stage.rename(output)
     return output / "zh_CN.json"

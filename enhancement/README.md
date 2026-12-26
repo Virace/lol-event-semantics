@@ -12,6 +12,8 @@ uv run --python 3.15 enhancement/scripts/build_event_plugin.py
 
 脚本用内联依赖声明单独加载 `ruamel.yaml`。构建时从本地参考和[选词文件](data/event-plugin.yaml)生成 `dist/plugin/zh_CN.json`、`zh_CN.manifest.json` 和可独立运行的 `event_plugin.py`。数据与清单按内容摘要保存在 `dist/plugin/revisions/`。[使用方法](../docs/EVENT_PLUGIN.md#加载更新与卸载)说明如何核对新包并回退到已知可用的修订。
 
+需要核对新参考时，按[候选试构建](../docs/REFERENCE.md#用候选试构建增强包)同时指定 `--reference-root` 和 `--output-dir`。当前包保持不变。
+
 有一份或两份常规英雄明细时，使用 [report_event_plugin.py](scripts/report_event_plugin.py) 复查旧标题、阶段和同名分组。只需标准库和已经构建的数据。以下使用本机留存的原始归档。
 
 ```powershell
