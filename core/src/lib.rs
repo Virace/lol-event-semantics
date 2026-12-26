@@ -8,6 +8,7 @@ mod map;
 mod model;
 mod parser;
 mod skill;
+mod structure;
 mod targets;
 
 pub use group::group_id;
@@ -15,6 +16,7 @@ pub use group::group_id;
 pub use model::Event;
 use model::Hint;
 pub use model::{Analysis, Marker, Scope};
+pub use structure::{Structure, parse_structure};
 pub use targets::{Step, Target, resolve_target};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

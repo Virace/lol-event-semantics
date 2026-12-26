@@ -8,9 +8,9 @@ It needs no game files, network access or Python runtime dependencies.
 uv add lol-audio-event-semantics
 ```
 
-Prebuilt wheels cover Windows x64 and Linux (manylinux2014 x86_64 and
-aarch64). On macOS, install Rust, Cargo and the Xcode Command Line Tools
-before building from the source distribution.
+Prebuilt wheels cover Windows x64, Linux (manylinux2014 x86_64 and
+aarch64) and macOS 11+ on Apple Silicon. On Intel Macs, install Rust,
+Cargo and the Xcode Command Line Tools before building from source.
 
 ```python
 from lol_audio_event_semantics import parse, resolve_targets, skill_markers
@@ -31,6 +31,23 @@ assert skill_markers([event]) == [row["marker"]]
 `parse_many(events)` preserves input order, duplicates and original names.
 Keep the host classification and group when `excluded == "tft"`.
 Verify skin numbers against the current client before displaying them.
+
+For optional action details, use `parse_structures` (since 0.1.1).
+It returns one result per input and leaves the classification unchanged.
+
+```python
+from lol_audio_event_semantics import parse_structures
+
+attack, = parse_structures([{
+    "raw_event_name": "Play_sfx_Annie_AnnieBasicAttack2_OnHit",
+    "category": "Annie_Base_SFX",
+    "scope": {"kind": "champion", "alias": "Annie"},
+}])
+assert attack and attack["variant"] == "2" and attack["phase"] == "hit"
+```
+
+An unrecognized structure, control event or excluded scope yields `None`.
+Keep the original row and fall back to its classification or raw name.
 
 For diagnostics, record `__version__` (Python package), `CORE_VERSION` (Rust
 rules) and `PROTOCOL` (data format). The Web package has its own version.

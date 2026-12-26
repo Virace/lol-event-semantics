@@ -1,0 +1,90 @@
+[
+  {
+    "input": {"raw_event_name":"Play_sfx_Annie_AnnieBasicAttack2_OnHit","category":"Annie_Base_SFX","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": {"action":"basic_attack","subject":"Annie","variant":"2","phase":"hit"}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Caitlyn_CaitlynBasicAttack_OnMissileCast","category":"Caitlyn_Base_SFX","scope":{"kind":"champion","alias":"Caitlyn"}},
+    "expected": {"action":"basic_attack","subject":"Caitlyn","phase":"missile_cast"}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Caitlyn_CaitlynBasicAttack_OnMissileLaunch","category":"Caitlyn_Base_SFX","scope":{"kind":"champion","alias":"Caitlyn"}},
+    "expected": {"action":"basic_attack","subject":"Caitlyn","phase":"missile_launch"}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_NeekoSkin01_NeekoQ_hit3","category":"Neeko_Skin01_SFX","scope":{"kind":"champion","alias":"Neeko"}},
+    "expected": {"action":"spell","subject":"NeekoSkin01","slot":"Q","phase":"hit","phase_variant":"3"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Aatrox_AatroxQ3_cast3D","category":"Aatrox_Base_VO","scope":{"kind":"champion","alias":"Aatrox"}},
+    "expected": {"action":"spell","subject":"Aatrox","slot":"Q","spell_variant":"3","phase":"cast","dimension":"3D"}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Udyr_UdyrQAttack1_OnCast","category":"Udyr_Base_SFX","scope":{"kind":"champion","alias":"Udyr"}},
+    "expected": {"action":"spell","subject":"Udyr","slot":"Q","component":"attack","variant":"1","phase":"attack_cast"}
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Aatrox_Dance3D_loop_buffactivate","category":"Aatrox_Base_SFX","scope":{"kind":"champion","alias":"Aatrox"}},
+    "expected": {"action":"dance","subject":"Aatrox","phase":"audio_start","segment":"loop","dimension":"3D"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Lulu_LuluW_cast3DAlly","category":"Lulu_Base_VO","scope":{"kind":"champion","alias":"Lulu"}},
+    "expected": {"action":"spell","subject":"Lulu","slot":"W","phase":"cast","dimension":"3D","side":"ally"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_AnnieQ_cast3D","category":"Annie_Base_VO","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": {"action":"spell","subject":null,"slot":"Q","phase":"cast","dimension":"3D"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_EzrealSkin05_Spell2DRRankThree","category":"Ezreal_Skin05_VO","scope":{"kind":"champion","alias":"Ezreal"}},
+    "expected": {"action":"spell","subject":"EzrealSkin05","slot":"R","phase":"rank_three","dimension":"2D"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Irelia_Spell3DPEnd_01","category":"Irelia_Base_VO","scope":{"kind":"champion","alias":"Irelia"}},
+    "expected": {"action":"spell","subject":"Irelia","slot":"P","phase":"end","take":"01","dimension":"3D"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Xayah_Chat3DRakanNear_Taunt3DGeneral01_Chat2_01","category":"Xayah_Skin38_VO","scope":{"kind":"champion","alias":"Xayah"}},
+    "expected": {"action":"dialogue","subject":"Xayah","target":"Rakan","dimension":"3D","distance":"near","cue":"Taunt3DGeneral","cue_id":"01","chat_id":"2","take":"01"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_AatroxSkin33_Ping2DAssistMe","category":"Aatrox_Skin33_VO","scope":{"kind":"champion","alias":"Aatrox"}},
+    "expected": {"action":"ping","subject":"AatroxSkin33","condition":"assist_me","dimension":"2D"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Rakan_WithXayahDance3D","category":"Rakan_Base_VO","scope":{"kind":"champion","alias":"Rakan"}},
+    "expected": {"action":"dance","subject":"Rakan","condition":"with","target":"Xayah","dimension":"3D"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_Ryze_Spell2DRankUpGeneral","category":"Ryze_Base_VO","scope":{"kind":"champion","alias":"Ryze"}},
+    "expected": null
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_AhriSkin04_AhriWDamageMissile_hit3DSkin04","category":"Ahri_Skin04_VO","scope":{"kind":"champion","alias":"Ahri"}},
+    "expected": {"action":"spell","subject":"AhriSkin04","slot":"W","component":"damage_missile","phase":"hit","dimension":"3D","condition":"speaker_skin"}
+  },
+  {
+    "input": {"raw_event_name":"Play_vo_AhriSkin04_AhriE_cast3DSkin05","category":"Ahri_Skin04_VO","scope":{"kind":"champion","alias":"Ahri"}},
+    "expected": null
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Caitlyn_CaitlynWSnare_OnBuffActivate","category":"Caitlyn_Base_SFX","scope":{"kind":"champion","alias":"Caitlyn"}},
+    "expected": null
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_AnnieTibbers_AnnieR_buffactivate_loop","category":"Annie_Base_SFX","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": null
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Fizz_FizzPiercingStrike_hit","category":"Fizz_Base_SFX","scope":{"kind":"champion","alias":"Fizz"}},
+    "expected": null
+  },
+  {
+    "input": {"raw_event_name":"Play_sfx_Yasuo_YasuoQ3W_OnBuffDeactivate","category":"Yasuo_Base_SFX","scope":{"kind":"champion","alias":"Yasuo"}},
+    "expected": null
+  },
+  {
+    "input": {"raw_event_name":"Stop_sfx_Annie_AnnieE_OnBuffActivate","category":"Annie_Base_SFX","scope":{"kind":"champion","alias":"Annie"}},
+    "expected": null
+  }
+]

@@ -1,5 +1,8 @@
 //! 从 CPython 字典直接借用字符串，原名对象随结果返回。
-use lol_event_core::{Marker, Scope, Step, Target, parse_fields, resolve_target, skill_marker};
+use lol_event_core::{
+    Marker, Scope, Step, Structure, Target, parse_fields, parse_structure, resolve_target,
+    skill_marker,
+};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PySequence, PyString};
@@ -33,11 +36,56 @@ fn marker_dict<'py>(
     Ok(Some(d))
 }
 
-/// 两种调用共用输入校验，只查技能时不构造完整字典。
-fn analyze<'py>(
-    input: &Bound<'py, PyAny>,
-    markers_only: bool,
-) -> PyResult<Option<Bound<'py, PyDict>>> {
+fn structure_dict<'py>(
+    name: &Bound<'py, PyString>,
+    data: Structure<'_>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let row = PyDict::new(name.py());
+    put!(row, "raw_event_name", name);
+    put!(
+        row,
+        "subject",
+        (!data.subject.is_empty()).then_some(data.subject)
+    );
+    put!(row, "action", data.action);
+    // 只物化本条出现的字段。对话和技能复用输入协议，输出细节各不相同。
+    macro_rules! optional {
+        ($($field:ident),+) => {
+            $(if !data.$field.is_empty() {
+                row.set_item(pyo3::intern!(name.py(), stringify!($field)), data.$field)?;
+            })+
+        };
+    }
+    optional!(
+        slot,
+        phase,
+        component,
+        segment,
+        side,
+        condition,
+        dimension,
+        distance,
+        variant,
+        spell_variant,
+        phase_variant,
+        target,
+        cue,
+        cue_id,
+        chat_id,
+        take
+    );
+    Ok(row)
+}
+
+#[derive(Clone, Copy)]
+enum Output {
+    Classification,
+    Marker,
+    Structure,
+}
+
+/// 共用输入校验，只执行调用方请求的判断。
+fn analyze<'py>(input: &Bound<'py, PyAny>, output: Output) -> PyResult<Option<Bound<'py, PyDict>>> {
     let row = input.cast::<PyDict>()?;
     let py = row.py();
     let name = field!(row, "raw_event_name").cast_into::<PyString>()?;
@@ -59,13 +107,20 @@ fn analyze<'py>(
     if row.len() != 3 {
         return Err(PyValueError::new_err("声明包含额外字段"));
     }
-    if markers_only {
-        return marker_dict(
-            py,
-            skill_marker(name.to_str()?, category.to_str()?, &source),
-        );
-    }
-    let data = parse_fields(name.to_str()?, category.to_str()?, &source);
+    let data = match output {
+        Output::Marker => {
+            return marker_dict(
+                py,
+                skill_marker(name.to_str()?, category.to_str()?, &source),
+            );
+        }
+        Output::Structure => {
+            return parse_structure(name.to_str()?, category.to_str()?, &source)
+                .map(|structure| structure_dict(&name, structure))
+                .transpose();
+        }
+        Output::Classification => parse_fields(name.to_str()?, category.to_str()?, &source),
+    };
     let out = PyDict::new(py);
     put!(out, "raw_event_name", &name);
     put!(out, "excluded", data.excluded);
@@ -90,11 +145,11 @@ fn check_sequence(value: &Bound<'_, PyAny>) -> PyResult<()> {
     Ok(())
 }
 
-fn batch<'py>(events: &Bound<'py, PyAny>, markers_only: bool) -> PyResult<Bound<'py, PyList>> {
+fn batch<'py>(events: &Bound<'py, PyAny>, mode: Output) -> PyResult<Bound<'py, PyList>> {
     check_sequence(events)?;
     let output = PyList::empty(events.py());
     for row in events.try_iter()? {
-        output.append(analyze(&row?, markers_only)?)?;
+        output.append(analyze(&row?, mode)?)?;
     }
     Ok(output)
 }
@@ -151,19 +206,25 @@ mod _native {
     /// 解析一条声明，保留原始名称与独立检索标记。
     #[pyfunction]
     fn parse<'py>(event: &Bound<'py, PyAny>) -> PyResult<Option<Bound<'py, PyDict>>> {
-        analyze(event, false)
+        analyze(event, Output::Classification)
     }
 
     /// 按输入顺序处理声明。协议错误中止该批，未知名称仍占一行。
     #[pyfunction]
     fn parse_many<'py>(events: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyList>> {
-        batch(events, false)
+        batch(events, Output::Classification)
+    }
+
+    /// 逐行解析完整动作结构。无可靠结构时保留 None，不改变基础分类。
+    #[pyfunction]
+    fn parse_structures<'py>(events: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyList>> {
+        batch(events, Output::Structure)
     }
 
     /// 只返回逐行技能检索证据，未命中保留 None。
     #[pyfunction]
     fn skill_markers<'py>(events: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyList>> {
-        batch(events, true)
+        batch(events, Output::Marker)
     }
 
     /// 按当前名单解析完整对象段，保留候选顺序和皮肤编号原串。

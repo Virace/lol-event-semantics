@@ -1,10 +1,11 @@
-"""从已安装的双绑定逐行核对样例，可选用当前 LAU 和原始英雄归档作独立对照。"""
+"""从已安装的双绑定逐行核对样例，可选用接入前的 LAU 和原始英雄归档作独立对照。"""
 
 import argparse
 import csv
 import hashlib
 import json
 import subprocess
+import sys
 from collections.abc import Callable
 from importlib.metadata import distribution
 from pathlib import Path
@@ -61,6 +62,7 @@ def verify_archive(path: Path, web: Callable[[object], Any]) -> None:
             browser = web(events)
             markers = [result["marker"] for result in results]
             assert markers == core.skill_markers(events) == web({"markers": events})
+            assert core.parse_structures(events) == web({"structures": events})
             for row, event, result, wasm in zip(
                 batch, events, results, browser, strict=True
             ):
@@ -137,7 +139,19 @@ def verify_samples(web: Callable[[object], Any] | None = None) -> None:
     assert core.parse(events[0]) == expected[0]
     assert core.parse_many(events) == expected
     assert core.skill_markers(events) == [row["marker"] for row in expected]
+    structures = json.loads((HERE / "fixtures/structures.json").read_bytes())
+    inputs = [row["input"] for row in structures]
+    parsed = [
+        dict(row["expected"], raw_event_name=row["input"]["raw_event_name"])
+        if row["expected"] is not None
+        else None
+        for row in structures
+    ]
+    excluded = [event for event, row in zip(events, expected) if row["excluded"]]
+    assert core.parse_structures(excluded) == [None] * len(excluded)
+    assert core.parse_structures(inputs) == parsed
     if web:
+        assert web({"structures": inputs}) == parsed
         assert web({"groups": groups}) == labels
         assert web([]) == []
         assert web(events[0]) == expected[0]
@@ -181,12 +195,13 @@ def verify_samples(web: Callable[[object], Any] | None = None) -> None:
         {"raw_event_name": "", "category": ""},
     ):
         invalid = [events[0], bad]
-        try:
-            core.parse_many(invalid)
-        except (ValueError, TypeError):
-            pass
-        else:
-            raise AssertionError(f"Python 未拒绝错误声明 {bad!r}")
+        for parse in (core.parse_many, core.parse_structures):
+            try:
+                parse(invalid)
+            except (ValueError, TypeError):
+                pass
+            else:
+                raise AssertionError(f"{parse.__name__} 未拒绝错误声明 {bad!r}")
         if web:
             assert web({"reject": invalid}) is True
     assert core.parse(events[0]) == expected[0]
@@ -198,20 +213,29 @@ def verify_samples(web: Callable[[object], Any] | None = None) -> None:
         core.PROTOCOL,
         len(events),
         "fixtures",
+        len(structures),
+        "structures",
         flush=True,
     )
 
 
 def main() -> None:
-    """只读核对安装包。输入归档时应在含当前 LAU 的环境中执行。"""
+    """只读核对安装包。归档对照使用仍有独立分类函数的 LAU 源码。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archives", type=Path, nargs="*")
+    parser.add_argument(
+        "--lau-source", type=Path, help="接入内核前的 LAU 源码根，含 lol_audio_unpack"
+    )
     parser.add_argument(
         "--python-only", action="store_true", help="仅复核 Python 安装包"
     )
     args = parser.parse_args()
     if args.python_only and args.archives:
         parser.error("真实归档对照需要同时安装 Python 和 Web 包")
+    if args.lau_source:
+        if not (args.lau_source / "lol_audio_unpack/lookup/labels.py").is_file():
+            parser.error("--lau-source 缺少 LAU 的独立分类实现")
+        sys.path.insert(0, str(args.lau_source.resolve()))
     verify_distribution()
     if args.python_only:
         verify_samples()

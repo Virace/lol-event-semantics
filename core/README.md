@@ -1,8 +1,8 @@
-# 英雄联盟音频事件内核 0.1.0
+# 英雄联盟音频事件内核
 
 在本地对一批音频事件做基础分类。**协议 1** 一条输入对应一条结果，保留原名、顺序与重复项。两套包都由本目录的 Rust 代码构建，不读取游戏、插件、联网资源或累计词典。
 
-Python 和 Web 包独立发版。定位问题时分别记录安装包版本、共享规则所在的内核版本以及输入输出协议号。
+注册表安装示例使用已发布的 0.1.0。当前源码是本地 0.1.1，另提供[可选的结构解析](#可选的结构解析)。Python 和 Web 包独立发版。定位问题时分别记录安装包版本、共享规则所在的内核版本以及输入输出协议号。
 
 | 含义 | Python | Web |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ assert resolve_targets(["Wukong", "EvelynnSkin065"], ["MonkeyKing", "Evelynn"]) 
 
 ### Web / TypeScript
 
-用 `npm install lol-audio-event-semantics-web@0.1.0` 从 [npm](https://www.npmjs.com/package/lol-audio-event-semantics-web) 安装。本地联调用 `aube add <本地包路径>/lol-audio-event-semantics-web-0.1.0.tgz`。包导出 ES 模块、声明文件和 `lol-audio-event-semantics-web/core.wasm`。示例使用 Vite 的静态资源 URL，浏览器只需加载随应用交付的这一个 WASM 文件。
+用 `npm install lol-audio-event-semantics-web@0.1.0` 从 [npm](https://www.npmjs.com/package/lol-audio-event-semantics-web) 安装。本地联调用 `aube add <本地包路径>/lol-audio-event-semantics-web-0.1.1.tgz`。包导出 ES 模块、声明文件和 `lol-audio-event-semantics-web/core.wasm`。示例使用 Vite 的静态资源 URL，浏览器只需加载随应用交付的这一个 WASM 文件。
 
 ```ts
 import { createCore } from 'lol-audio-event-semantics-web';
@@ -106,7 +106,36 @@ Python 接收字符串序列或事件序列，Web 接收对应的只读数组。
 
 例如 `Play_vo_Ekko_EkkoVOCaitlyn_OnBuffCast` 初判为 other，仍有候选 Caitlyn。由宿主按同版本名单确认后才能改为 dialogue。此时 Python 用 `group_id("dialogue", True)`，Web 用 `core.groupId("dialogue", true)` 重算分组，均得到 interaction。第二个参数表示是否按英雄范围分组，地图传 false。调用前将历史中文标签还原为稳定标识。
 
-不要按目标线索设置媒体 targets。基础分类不推断具体技能译名、攻击阶段、媒体类型或播放关系。后续可独立用原声明请求[详细解释](../docs/EVENT_PLUGIN.md)。
+不要按目标线索设置媒体 targets。基础分类不推断具体技能译名、媒体类型或播放关系。后续可独立用原声明请求[详细解释](../docs/EVENT_PLUGIN.md)。
+
+### 可选的结构解析
+
+从本地 0.1.1 开始，Python 的 `parse_structures(events)` 和 Web 的 `core.parseStructures(events)` 接收同一份协议 1 输入。只在需要额外区分时调用。每个位置返回一条 `Structure` 或 `None` / `null`。旧版调用方继续使用原来的 `parse`、`parse_many` / `parseMany` 和检索接口，返回键不变。
+
+```python
+from lol_audio_event_semantics import parse_structures
+
+events = [
+    {"raw_event_name": name, "category": "Annie_Base_SFX",
+     "scope": {"kind": "champion", "alias": "Annie"}}
+    for name in ("Play_sfx_Annie_AnnieBasicAttack2_OnHit",
+                 "Play_sfx_AnnieTibbers_AnnieR_buffactivate_loop")
+]
+attack, summon = parse_structures(events)
+assert attack and attack["phase"] == "hit" and attack["variant"] == "2"
+assert summon is None
+```
+
+Web 同样可以写 `const [attack, summon] = core.parseStructures(events)`。[双端样例](tests/fixtures/structures.json)给出了不同结构的完整字段。命中行始终带 `raw_event_name`、`subject` 和 `action`。主体保留含皮肤标记的原串，短语音省略主体时为 null。其余字段只在有相应线索时返回，均为字符串。
+
+| 可选字段 | 如何解读 |
+| --- | --- |
+| `phase`、`component`、`segment` | 区分阶段、组件和音效分段。例如攻击的 `attack_cast`、`missile_cast` 与 `missile_launch` 分开，舞蹈循环音的 `audio_start` 保留 `segment=loop` |
+| `slot`、`variant`、`spell_variant`、`phase_variant` | 槽位是原名里的线索。动作或组件、技能、阶段的编号分别跟随自己的词。普攻 2、Q3 和命中 3 各有自己的字段。编号不表示实际发生顺序 |
+| `dimension`、`condition`、`side` | 例如 3D、`self` 和 `ally`。只有同一原名内重复的皮肤编号逐字相同时才给 `speaker_skin` |
+| `target`、`distance`、`cue`、`cue_id`、`chat_id`、`take` | 完整对象候选、远近、对话内的动作及不同位置的编号。保留前导零。对象交由宿主核实，对话中提及的动作不能升为本条分类 |
+
+结构只处理可完整判定的英雄 `Play_vo_` 和 `Play_sfx_` 声明。地图、排除项、控制事件、主体不明或无法解释的尾部留空。结构槽位不覆盖分类与检索标记。任何空结果都保留该行原始声明，不能借此筛掉声音。
 
 ## 独立构建
 
@@ -150,11 +179,11 @@ $pythonVersion = ($packages | Where-Object name -eq 'lol-event-core-python').ver
 uv run --no-project --isolated --python 3.15 --default-index https://pypi.org/simple --with "lol-audio-event-semantics==$pythonVersion" python -I -B core/tests/verify.py --python-only
 ```
 
-本地构建的包按下面的 Windows x64 示例联合复核。联合检查要求内核版本和协议一致，允许包号不同。带归档的最后一条仅适用于本机已有对应主仓及其依赖的开发环境，可替换为实际路径。不要从正式发行物导入未随包交付的 LAU 工作台模块。
+本地构建的包按下面的 Windows x64 示例联合复核。联合检查要求内核版本和协议一致，允许包号不同。带归档的最后一组命令需要本机已有 LAU 的 Git 历史和两份原表。现行 LAU 已调用本包，独立对照使用接入前的原函数。
 
 ```powershell
-$wheel = (Resolve-Path dist/core/python/lol_audio_event_semantics-0.1.0-cp310-abi3-win_amd64.whl).Path
-$web = (Resolve-Path dist/core/web/lol-audio-event-semantics-web-0.1.0.tgz).Path
+$wheel = (Resolve-Path dist/core/python/lol_audio_event_semantics-0.1.1-cp310-abi3-win_amd64.whl).Path
+$web = (Resolve-Path dist/core/web/lol-audio-event-semantics-web-0.1.1.tgz).Path
 # 单独验证 npm 消费者能离线安装同一份 Aube 归档。无需 npm 锁文件
 npm install --prefix core/tests --offline --ignore-scripts --no-save --no-package-lock --no-audit --no-fund $web
 foreach ($py in '3.10','3.15') {
@@ -162,7 +191,14 @@ foreach ($py in '3.10','3.15') {
 }
 # 有本地真实声明时测吞吐和压缩体积，有 LAU 时再逐行复核
 uv run --no-project --isolated --python 3.15 --with $wheel python -I -B core/tests/benchmark.py dist/plugin-reports/16.24.8476386-zh_CN.csv
-uv run --project ../lol-audio-unpack --no-sync --with $wheel python -I -B core/tests/verify.py dist/plugin-reports/16.22.8348910-en_US.csv dist/plugin-reports/16.24.8476386-zh_CN.csv
+# PowerShell 7.4+ 可用二进制管道。首次提取到空目录，以后可直接指定同一份源码。
+$reference = '.temp/lau-c7a04b9'
+New-Item -ItemType Directory -Path $reference -ErrorAction Stop | Out-Null
+git -C ../lol-audio-unpack archive c7a04b96a3af46e87759da10a0dacaf40761f032 -- `
+    lol_audio_unpack/__init__.py lol_audio_unpack/messages.py lol_audio_unpack/lookup/__init__.py `
+    lol_audio_unpack/lookup/labels.py lol_audio_unpack/lookup/labels.json `
+    lol_audio_unpack/lookup/search.py lol_audio_unpack/lookup/skill_terms.json | tar -xf - -C $reference
+uv run --no-project --isolated --python 3.15 --with $wheel python -I -B core/tests/verify.py --lau-source $reference dist/plugin-reports/16.22.8348910-en_US.csv dist/plugin-reports/16.24.8476386-zh_CN.csv
 ```
 
 [共享样例](tests/fixtures/baseline.json)的基础字段来自 LAU c7a04b9 的原函数，另含新英雄、未知范围、TFT 排除和原名保留。安装检查另验许可元数据与正文、对象候选、Unicode、长原名扩容、批次复用和错误输入。归档核验按 1,024 行分批，保留无媒体行和重数。输出依次为文件、总行数、有分类槽位但无检索标记的行数、[基线字段摘要](../docs/LAU_BASELINE.md)、排除行数及普通 other 行数。真实工作台和文件交付按[迁移清单](../docs/MIGRATION.md)另验。

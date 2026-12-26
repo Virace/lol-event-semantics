@@ -28,6 +28,12 @@ async function verify() {
   assert.deepEqual(core.parse(events[0]), expected[0]);
   assert.deepEqual(core.parseMany(events), expected);
   assert.deepEqual(core.skillMarkers(events), expected.map(row => row.marker));
+  const structures = await fixtures('structures.json');
+  const parsed = structures.map(({ input, expected }) =>
+    expected && { ...expected, raw_event_name: input.raw_event_name });
+  assert.deepEqual(core.parseStructures(structures.map(row => row.input)), parsed);
+  const excluded = cases.filter(row => row.expected.excluded).map(row => row.input);
+  assert.deepEqual(core.parseStructures(excluded), excluded.map(() => null));
   for (const { tokens, aliases, expected } of await fixtures('targets.json')) {
     assert.deepEqual(core.resolveTargets(tokens, aliases), expected);
   }
@@ -46,9 +52,10 @@ async function verify() {
   for (const bad of [{ ...event, extra: true }, { ...event, scope: { kind: 'map', alias } },
     { ...event, raw_event_name: '\ud800' }, { ...event, category: null }, { raw_event_name: '', category: '' }]) {
     assert.throws(() => core.parseMany([events[0], bad]), TypeError);
+    assert.throws(() => core.parseStructures([events[0], bad]), TypeError);
   }
   assert.deepEqual(core.parse(events[0]), expected[0]);
-  console.log(core.version, core.coreVersion, core.protocol, cases.length, 'fixtures');
+  console.log(core.version, core.coreVersion, core.protocol, cases.length, 'fixtures', structures.length, 'structures');
 }
 
 if (process.argv.includes('--verify')) {
@@ -72,6 +79,8 @@ if (process.argv.includes('--verify')) {
       console.log(JSON.stringify(core.resolveTargets(batch.tokens, batch.aliases)));
     } else if (batch.markers) {
       console.log(JSON.stringify(core.skillMarkers(batch.markers)));
+    } else if (batch.structures) {
+      console.log(JSON.stringify(core.parseStructures(batch.structures)));
     } else {
       console.log(JSON.stringify(Array.isArray(batch) ? core.parseMany(batch) : core.parse(batch)));
     }

@@ -22,7 +22,7 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "lol-event-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -30,7 +30,7 @@ dependencies = [
 
 [[package]]
 name = "lol-event-core-python"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lol-event-core",
  "pyo3",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "lol-event-core-web"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lol-event-core",
 ]

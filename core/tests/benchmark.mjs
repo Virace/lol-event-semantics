@@ -18,6 +18,7 @@ for (let i = 0; i < events.length; i += 1024) batches.push(events.slice(i, i + 1
 const core = await createCore(wasm);
 const modes = ['single', 'batch'];
 if (core.skillMarkers) modes.push('markers', 'targets');
+if (core.parseStructures) modes.push('structures');
 for (const mode of modes) {
   const times = [];
   for (let n = 0; n < 6; n++) {
@@ -28,6 +29,8 @@ for (const mode of modes) {
       core.resolveTargets(tokens, aliases);
     } else if (mode === 'markers') {
       for (const batch of batches) core.skillMarkers(batch);
+    } else if (mode === 'structures') {
+      for (const batch of batches) core.parseStructures(batch);
     } else {
       for (const batch of batches) core.parseMany(batch);
     }

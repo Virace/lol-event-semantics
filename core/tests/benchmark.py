@@ -42,6 +42,8 @@ def main() -> None:
     modes = ["single", "batch"]
     if hasattr(core, "skill_markers"):
         modes.extend(["markers", "targets"])
+    if hasattr(core, "parse_structures"):
+        modes.append("structures")
     for mode in modes:
         durations = []
         for _ in range(6):
@@ -51,6 +53,9 @@ def main() -> None:
                     core.parse(event)
             elif mode == "targets":
                 core.resolve_targets(tokens, aliases)
+            elif mode == "structures":
+                for batch in batches:
+                    core.parse_structures(batch)
             else:
                 parse = core.parse_many if mode == "batch" else core.skill_markers
                 for batch in batches:

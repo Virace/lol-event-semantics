@@ -28,6 +28,17 @@ export interface Analysis {
   target_skin: string | null;
 }
 
+// 对应 Rust structure 的静态标签与原名片段。后者绝不能按内存地址缓存。
+const labelsOfStructure = ['slot', 'phase', 'component', 'segment', 'side', 'condition', 'dimension', 'distance'] as const;
+const partsOfStructure = ['variant', 'spell_variant', 'phase_variant', 'target', 'cue', 'cue_id', 'chat_id', 'take'] as const;
+
+/** 整名中的显式结构。未出现的细节省略，编号保留原始拼写。 */
+export type Structure = {
+  raw_event_name: string;
+  subject: string | null;
+  action: string;
+} & Partial<Record<typeof labelsOfStructure[number] | typeof partsOfStructure[number], string>>;
+
 export type Candidate =
   | { kind: 'champion'; alias: string }
   | { kind: 'specific_skin'; alias: string; skin: string }
@@ -39,6 +50,7 @@ interface Native extends WebAssembly.Exports {
   fields(): number;
   input_start(): number;
   analyze(nameEnd: number, categoryEnd: number, end: number, kind: number, markersOnly: number): number;
+  structure(nameEnd: number, categoryEnd: number, end: number, kind: number): number;
   resolve(rosterEnd: number, end: number): number;
   group_id(length: number, champion: number): number;
 }
@@ -47,7 +59,7 @@ interface Native extends WebAssembly.Exports {
 export async function createCore(source: BufferSource | WebAssembly.Module) {
   const module = source instanceof WebAssembly.Module ? source : await WebAssembly.compile(source);
   const wasm = (await WebAssembly.instantiate(module)).exports as Native;
-  if (wasm.protocol() !== 1 || !wasm.fields || !wasm.resolve) throw new Error('不兼容的事件协议');
+  if (wasm.protocol() !== 1 || !wasm.fields || !wasm.resolve || !wasm.structure) throw new Error('不兼容的事件协议');
   const encoder = new TextEncoder();
   const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
   const output = wasm.fields();
@@ -64,7 +76,7 @@ export async function createCore(source: BufferSource | WebAssembly.Module) {
     const missing = ptr + capacity - wasm.memory.buffer.byteLength;
     if (missing > 0) wasm.memory.grow(Math.ceil(missing / 65536));
     bytes = new Uint8Array(wasm.memory.buffer, ptr);
-    fields = new Uint32Array(wasm.memory.buffer, output, 26);
+    fields = new Uint32Array(wasm.memory.buffer, output, 36);
   }
 
   function write(text: string, offset: number) {
@@ -102,7 +114,8 @@ export async function createCore(source: BufferSource | WebAssembly.Module) {
     return label(0);
   }
 
-  function analyze(event: Event, markersOnly: boolean): Analysis | Marker | null {
+  type Mode = 'classification' | 'markers' | 'structures';
+  function analyze(event: Event, mode: Mode): Analysis | Marker | Structure | null {
     const { raw_event_name: name, category, scope } = event;
     const kind = scope.kind;
     const alias = kind === 'champion' ? scope.alias : '';
@@ -113,7 +126,10 @@ export async function createCore(source: BufferSource | WebAssembly.Module) {
     }
     ensure(3 * (name.length + category.length + alias.length));
     const n = write(name, 0), c = write(category, n), end = write(alias, c);
-    if (!wasm.analyze(n, c, end, kind === 'champion' ? 1 : kind === 'map' ? 2 : 0, Number(markersOnly))) {
+    const scopeId = kind === 'champion' ? 1 : kind === 'map' ? 2 : 0;
+    const valid = mode === 'structures' ? wasm.structure(n, c, end, scopeId)
+      : wasm.analyze(n, c, end, scopeId, Number(mode === 'markers'));
+    if (!valid) {
       throw new TypeError('无效的事件编码');
     }
 
@@ -124,10 +140,21 @@ export async function createCore(source: BufferSource | WebAssembly.Module) {
       return n === name.length ? name.slice(start, start + length)
         : decoder.decode(bytes.subarray(start, start + length));
     }
+    if (mode === 'structures') {
+      if (!fields[1]) return null;
+      const result: Structure = { raw_event_name: name, action: label(0), subject: part(9) || null };
+      for (let i = 0; i < labelsOfStructure.length; i++) {
+        if (fields[2 * i + 3]) result[labelsOfStructure[i]] = label(i + 1);
+      }
+      for (let i = 0; i < partsOfStructure.length; i++) {
+        if (fields[2 * i + 21]) result[partsOfStructure[i]] = part(i + 10);
+      }
+      return result;
+    }
     const marker = fields[15] ? {
       action: part(7), kind: part(8), subject: part(9) || null, marker: part(10), slot: part(11),
     } : null;
-    if (markersOnly) return marker;
+    if (mode === 'markers') return marker;
     return {
       raw_event_name: name,
       excluded: (label(12) || null) as Analysis['excluded'],
@@ -138,23 +165,28 @@ export async function createCore(source: BufferSource | WebAssembly.Module) {
   }
 
   function parse(event: Event): Analysis {
-    return analyze(event, false) as Analysis;
+    return analyze(event, 'classification') as Analysis;
   }
 
-  function batch(events: readonly Event[], markersOnly: boolean) {
+  function batch(events: readonly Event[], mode: Mode) {
     if (!Array.isArray(events)) throw new TypeError('需要事件数组');
-    const results = new Array<Analysis | Marker | null>(events.length);
-    for (let i = 0; i < events.length; i++) results[i] = analyze(events[i], markersOnly);
+    const results = new Array<Analysis | Marker | Structure | null>(events.length);
+    for (let i = 0; i < events.length; i++) results[i] = analyze(events[i], mode);
     return results;
   }
 
   function parseMany(events: readonly Event[]): Analysis[] {
-    return batch(events, false) as Analysis[];
+    return batch(events, 'classification') as Analysis[];
+  }
+
+  /** 按需提取结构，不改变分类。无法完整判定时返回 null 占位。 */
+  function parseStructures(events: readonly Event[]): (Structure | null)[] {
+    return batch(events, 'structures') as (Structure | null)[];
   }
 
   /** 仅取检索证据，未命中保留 null。 */
   function skillMarkers(events: readonly Event[]): (Marker | null)[] {
-    return batch(events, true) as (Marker | null)[];
+    return batch(events, 'markers') as (Marker | null)[];
   }
 
   /** 每个完整对象段对应一行，指定皮肤仍须在当前客户端核实。 */
@@ -186,5 +218,5 @@ export async function createCore(source: BufferSource | WebAssembly.Module) {
     return results;
   }
 
-  return { version: __PACKAGE_VERSION__, coreVersion, protocol: wasm.protocol(), groupId, parseMany, parse, skillMarkers, resolveTargets };
+  return { version: __PACKAGE_VERSION__, coreVersion, protocol: wasm.protocol(), groupId, parseMany, parse, parseStructures, skillMarkers, resolveTargets };
 }

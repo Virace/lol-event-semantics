@@ -3,11 +3,13 @@
 #![no_std]
 
 use core::arch::wasm32;
-use lol_event_core::{Scope, Step, Target, parse_fields, resolve_target, skill_marker};
+use lol_event_core::{
+    Scope, Step, Target, parse_fields, parse_structure, resolve_target, skill_marker,
+};
 
 type Span = [u32; 2];
-type Fields = [Span; 13];
-const EMPTY: Fields = [[0; 2]; 13];
+type Fields = [Span; 18];
+const EMPTY: Fields = [[0; 2]; 18];
 static mut RESULTS: Fields = EMPTY;
 
 #[panic_handler]
@@ -71,14 +73,12 @@ pub extern "C" fn group_id(length: usize, champion: bool) -> bool {
     })
 }
 
-/// 0..4 和 12 是静态标签，4..7 是目标段，7..12 是检索证据。
-#[unsafe(no_mangle)]
-pub extern "C" fn analyze(
+fn with_event(
     name_end: usize,
     category_end: usize,
     end: usize,
     kind: u32,
-    markers_only: bool,
+    run: impl FnOnce(&str, &str, Scope<&str>),
 ) -> bool {
     with_input(end, |text| {
         let (Some(name), Some(category), Some(alias)) = (
@@ -93,31 +93,88 @@ pub extern "C" fn analyze(
             2 => Scope::Map,
             _ => Scope::Unknown,
         };
-        let mut fields = EMPTY;
-        let marker = if markers_only {
-            skill_marker(name, category, &scope)
-        } else {
-            let data = parse_fields(name, category, &scope);
-            fields[0] = span(data.tag);
-            fields[1] = span(data.group);
-            fields[2] = span(data.detail);
-            fields[3] = span(data.slot);
-            fields[4] = span(data.target);
-            fields[5] = span(data.target_alias);
-            fields[6] = span(data.target_skin.unwrap_or_default());
-            fields[12] = span(data.excluded.unwrap_or_default());
-            data.marker
-        };
-        if let Some(m) = marker {
-            fields[7] = span(m.action);
-            fields[8] = span(m.kind);
-            fields[9] = span(m.subject.unwrap_or_default());
-            fields[10] = span(m.marker);
-            fields[11] = span(m.slot);
-        }
-        publish(fields);
+        run(name, category, scope);
         true
     })
+}
+
+/// 前九项是静态标签，其余是原名片段。动作为空表示整条无结果。
+#[unsafe(no_mangle)]
+pub extern "C" fn structure(name_end: usize, category_end: usize, end: usize, kind: u32) -> bool {
+    with_event(
+        name_end,
+        category_end,
+        end,
+        kind,
+        |name, category, scope| {
+            let Some(row) = parse_structure(name, category, &scope) else {
+                publish(EMPTY);
+                return;
+            };
+            publish([
+                span(row.action),
+                span(row.slot),
+                span(row.phase),
+                span(row.component),
+                span(row.segment),
+                span(row.side),
+                span(row.condition),
+                span(row.dimension),
+                span(row.distance),
+                span(row.subject),
+                span(row.variant),
+                span(row.spell_variant),
+                span(row.phase_variant),
+                span(row.target),
+                span(row.cue),
+                span(row.cue_id),
+                span(row.chat_id),
+                span(row.take),
+            ]);
+        },
+    )
+}
+
+/// 0..4 和 12 是静态标签，4..7 是目标段，7..12 是检索证据。
+#[unsafe(no_mangle)]
+pub extern "C" fn analyze(
+    name_end: usize,
+    category_end: usize,
+    end: usize,
+    kind: u32,
+    markers_only: bool,
+) -> bool {
+    with_event(
+        name_end,
+        category_end,
+        end,
+        kind,
+        |name, category, scope| {
+            let mut fields = EMPTY;
+            let marker = if markers_only {
+                skill_marker(name, category, &scope)
+            } else {
+                let data = parse_fields(name, category, &scope);
+                fields[0] = span(data.tag);
+                fields[1] = span(data.group);
+                fields[2] = span(data.detail);
+                fields[3] = span(data.slot);
+                fields[4] = span(data.target);
+                fields[5] = span(data.target_alias);
+                fields[6] = span(data.target_skin.unwrap_or_default());
+                fields[12] = span(data.excluded.unwrap_or_default());
+                data.marker
+            };
+            if let Some(m) = marker {
+                fields[7] = span(m.action);
+                fields[8] = span(m.kind);
+                fields[9] = span(m.subject.unwrap_or_default());
+                fields[10] = span(m.marker);
+                fields[11] = span(m.slot);
+            }
+            publish(fields);
+        },
+    )
 }
 
 /// 名单只写入一次。输入末尾的对齐空间按 token 字节数复用，返回原名单下标。

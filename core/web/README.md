@@ -31,6 +31,22 @@ In a browser, pass the same asset as an ArrayBuffer to `createCore`.
 Keep the host classification and group for `excluded === 'tft'`.
 Verify skin numbers against the current client before displaying them.
 
+For optional action details, use `parseStructures` (since 0.1.1).
+It returns one result per input and leaves the classification unchanged.
+
+```js
+const [attack] = core.parseStructures([{
+  raw_event_name: 'Play_sfx_Annie_AnnieBasicAttack2_OnHit',
+  category: 'Annie_Base_SFX',
+  scope: { kind: 'champion', alias: 'Annie' },
+}]);
+console.log(attack?.variant, attack?.phase);
+// 2 hit
+```
+
+An unrecognized structure, control event or excluded scope yields `null`.
+Keep the original row and fall back to its classification or raw name.
+
 For diagnostics, record `core.version` (npm package), `core.coreVersion`
 (Rust rules) and `core.protocol` (data format). The Python package has its
 own version.
