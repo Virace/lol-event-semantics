@@ -2,11 +2,11 @@
 
 把《英雄联盟》音频事件原名解析成可用于分类、检索和核实互动对象的结构化信息。比如 `Play_vo_AkaliSkin102_FirstEncounter3DEvelynnSkin65` 表示阿卡丽的一条初遇语音，候选对象是伊芙琳的 65 号皮肤。主款是否存在由当前客户端确认，阿卡丽自己的 102 号皮肤和目标编号分别保留。
 
-Python 和 WebAssembly 共用一个 Rust 内核。基础解析离线运行，不需要游戏文件或词库。可选的[详细语义增强](docs/PROJECT_DIRECTION.md)能进一步解释动作、对象和阶段。显示时依次采用详细解释、基础分类和完整原名，原名始终可查。线上增强分发和下游正式切换尚未实施。
+Python 和 WebAssembly 共用一个 Rust 内核。基础解析离线运行，不需要游戏文件或词库。可选的[详细语义增强](docs/PROJECT_DIRECTION.md)能进一步解释动作、对象和阶段。显示时依次采用详细解释、基础分类和完整原名，原名始终可查。LAU 两端源码已使用 0.1.0，检索、试听与导出按[宿主入口](docs/MIGRATION.md#p4分端接入与回退)核实。线上增强尚未部署。
 
 ## 基础内核
 
-[Core 0.1.0 协议与示例](core/README.md) · [PyPI](https://pypi.org/project/lol-audio-event-semantics/) · [npm](https://www.npmjs.com/package/lol-audio-event-semantics-web)
+[内核协议与示例](core/README.md) · [PyPI](https://pypi.org/project/lol-audio-event-semantics/) · [npm](https://www.npmjs.com/package/lol-audio-event-semantics-web)
 
 | 平台 | 安装 0.1.0 | 接入方式 |
 | --- | --- | --- |
@@ -38,6 +38,8 @@ print(resolve_targets([row["target"]], ["Akali", "Evelynn"]))
 
 三种批量调用都保留顺序和重复行。遇到 `excluded == "tft"` 时沿用宿主原分类及分组。普通 `other` 仍可能带有待核实的对象。见[浏览器示例和字段说明](core/README.md#协议-1)。
 
+本地源码 **0.1.1** 另提供[可选的结构解析](core/README.md#可选的结构解析)。Python 用 `parse_structures(events)`，Web 用 `core.parseStructures(events)`。例如 `Play_sfx_Annie_AnnieBasicAttack2_OnHit` 可以分别取到普通攻击、变体 `2` 和命中阶段。两端沿用协议 1 输入，已有分类、分组和检索方法返回值不变。新接口尚未发包。
+
 ### 本地构建
 
 ```powershell
@@ -59,7 +61,7 @@ aube -C core/web run pack:local
 | --- | --- |
 | [core](core/README.md) | Rust 规则和双绑定，安装包写入 `dist/core/` |
 | [enhancement](enhancement/README.md) | 长期解释与选词，当前产物为 `dist/plugin/` |
-| [knowledge](knowledge/README.md) | 共用语料与有来源的资料，只保留一份 |
+| [knowledge](knowledge/README.md) | 共享源资料和独立采集工具，按轮次生成原名与参考候选 |
 | [v1](v1/README.md) | 过渡期保留旧数据工程及审核记录，逐步退出 |
 
 ## 当前可用的独立插件
@@ -79,9 +81,9 @@ uv run --no-project --python 3.15 python -I -S -B dist/plugin/event_plugin.py Lu
 
 结果为「W · 施放 · 友方」和「W · 施放 · 敌方」。加 `--json` 可以查看结构化结果。查询未命中时文字模式保留原名，JSON 模式输出 `null`。
 
-将 `dist/plugin/` 中的 `event_plugin.py` 和 `zh_CN.json` 一起复制到另一程序，运行只需 Python 3.12+ 标准库。Python 可直接调用 `describe`，其他程序可用 [`--jsonl` 批量发送不同英雄的事件](docs/EVENT_PLUGIN.md#从其他程序批量查询)。读取器兼容旧包。首次升级格式 2 先换读取器，同格式后续更新可只换 JSON。
+将 `dist/plugin/` 中的 `event_plugin.py` 和 `zh_CN.json` 一起复制到另一程序，运行只需 Python 3.12+ 标准库。Python 可直接调用 `describe`，其他程序可用 [`--jsonl` 批量发送不同英雄的事件](docs/EVENT_PLUGIN.md#从其他程序批量查询)。升级格式 3 时先换读取器，仍可加载格式 1、2。需要[核对修订与回退](docs/EVENT_PLUGIN.md#加载更新与卸载)时一并保留同名清单和上次可用的整包。
 
-在本机 16.24 的 86,637 行关联媒体事件中，53,382 行有中文解释。相对格式 1，另有 13,612 行能从同名项中单独分出来。例如「E · 效果激活」和「E · 效果结束」，以及「Q · 左侧飞弹6 · 命中」和「Q · 右侧飞弹6 · 命中」。[两版对照](docs/EVENT_PLUGIN_RESULTS.md)列出实测范围、未增强的情况和复核方法。
+在本机 16.24 的 86,637 行关联媒体事件中，格式 3 为 54,397 行给出中文解释。相对格式 2 新增 1,015 行，其中 1,011 行现在能从同名项中单独分出来，例如阿卡丽 E 的手里剑和二段攻击。[两版对照](docs/EVENT_PLUGIN_RESULTS.md)列出实测范围、未增强的情况和复核方法。
 
 | 想了解什么 | 从这里开始 |
 |---|---|
@@ -89,12 +91,13 @@ uv run --no-project --python 3.15 python -I -S -B dist/plugin/event_plugin.py Lu
 | 程序怎样调用、如何处理无结果 | [插件输入输出与数据包示例](docs/EVENT_PLUGIN.md) |
 | 本机两版能解释多少、哪些声音更好辨认 | [16.22 与 16.24 实测](docs/EVENT_PLUGIN_RESULTS.md) |
 | 为什么不能把 Annie 从 AnnieQ 中先删掉 | [整名判定与实现边界](PROJECT_DESIGN.md#事件翻译插件) |
+| 如何核查下一版的事件和资料 | [采集与累计原名](docs/COLLECTION.md) · [双语参考与查词](docs/REFERENCE.md) · [声明增量与待查结构](docs/CORPUS.md) |
 | 什么值得翻译、什么时候可以不维护 | [产品目标](PRODUCT.md) · [贡献指引](CONTRIBUTING.md) |
 | 如何复查旧数据集 | [V1 消费产物](CONSUMPTION.md) · [更新流程](docs/UPDATE_WORKFLOW.md) |
 
 ## V1 退出计划
 
-旧工程中值得保留的原始资料与来源证据迁入共享语料，已核实的解释能力迁入长期增强。待剩余使用者、历史出处和审核记录核对完毕，再退出旧生成和消费链。[旧操作手册](v1/README.md)用于追溯。V1 的运行状态不影响内核或增强交付。
+原始资料、审核索引、现场采集和参考更新已迁到 [knowledge](knowledge/README.md)。内核和增强可以独立构建。旧数据集和仓外使用者按[退出清单](docs/V1_INVENTORY.md)核对，移除需另行核准。[旧操作手册](v1/README.md)用于追溯。
 
 ## 许可与来源
 

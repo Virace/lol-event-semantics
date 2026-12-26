@@ -2,7 +2,7 @@
 
 [迁移顺序](MIGRATION.md#v1-退出条件) · [共享语料](../knowledge/README.md) · [91 条样本索引](../knowledge/history/v1-samples.csv)
 
-四棵源目录已迁出。查一条旧判断、核对原名和审核出处都可以脱离 V1 工程。旧工程的独立采集、参考导入和历史数据消费入口需要逐项处置。新包不等待旧工程刷新。
+四棵源目录、现场采集、参考更新和游戏内查词已迁出。核对原名、历史判断和审核出处可以脱离 V1 工程。旧数据集的查询与消费仍需使用对应版本的工具和原始产物。
 
 ## 查一条旧判断
 
@@ -53,12 +53,20 @@ $reviews.decisions | Where-Object decision_id -CEQ $row.review_decision_id
 
 | 用途与入口 | 迁出或保留理由 |
 | --- | --- |
-| 现场采集 · `collect_raw_events`、`extract_raw_events_from_game`、`download_sources`、`prepare_source_manifest` | 旧 `collection_sources` 校验同轮 GAME、LCU 和目录快照。`collection_discovery` 校对 WAD 索引与 BIN 清单。`collection` 核对缓存身份与内容，成功后才更新最新轮次。离线明细导入不能代替这条链。后续若改由上游供数，需核对覆盖范围、来源和断点恢复 |
-| 累计与参考 · `check_raw_update`、`update_raw_events`、`extract_game_data_json`、`import_reference_data`、`search_stringtable` | `raw_update` 按实体做原名集合并集，适合累计词表。真实声明仍需逐行保留。`reference_collection`、`reference_ingestion` 和 `update_pipeline` 负责累计来源、冲突和写入。需为仍使用的参考更新与词条核证保留入口或替代来源 |
-| 结构与语义 · `decompose_events`、`report_translation_patterns`、`build_review_site` | 分别从 `decomposition_profiles`、`decomposition_reference`、`match_audit` 和 `normalized_translation_*` 提取已核实的判据、反例和必要区别。跨英雄通用结构归内核，特定知识归增强。旧静态报告可按历史保留 |
+| 现场采集 · `collect_raw_events`、`extract_raw_events_from_game`、`download_sources`、`prepare_source_manifest` | [独立采集器](COLLECTION.md)校验同一轮 GAME、LCU、目录、WAD 和 BIN，支持显式范围、缓存与续跑。当前大厅直接从配对的 LCU 读取。旧本机安装目录解包、散件下载和冻结来源拼装仍按快照复核 |
+| 累计与参考 · `check_raw_update`、`update_raw_events`、`extract_game_data_json`、`import_reference_data`、`search_stringtable` | [原名复核](COLLECTION.md#复核和续跑)按实体累计，用[浏览归档](CORPUS.md)保留声明重数。[双语参考](REFERENCE.md)支持在线更新、原件重放、游戏内同键查词和试构建。写入新候选，不推进冻结指针 |
+| 结构与语义 · `decompose_events`、`report_translation_patterns`、`build_review_site` | [可选结构](../core/README.md#可选的结构解析)保留跨英雄判据，[格式 3](EVENT_PLUGIN.md#格式-3)限定专属组件，[归档增量](CORPUS.md)找出待查结构和反例。旧的分解记录、审核站和词典投影按历史保留 |
 | 旧候选与批准 · `run_full_refresh`、`build_normalized_outputs`、`validate_normalized_outputs`、`check_tiered_quality`、`report_quality_metrics`、`check_quality_ratchet`、`manage_review`、`promote_dataset_run` | 随旧数据集留档。`check_tiered_quality` 会以已有批准版作比较，`manage_review` 可改写源决定与语料，`promote_dataset_run` 才能提升批准指针。新流程不调用这些写入口 |
 | 消费与对照 · `lookup_normalized_event`、`build_demo_site`、`build_consumption`、`validate_consumption`、`compare_event_identity` | 见下节。保留历史数据对应的查询、验证与读取说明，不能用新插件包直接打开旧分片 |
 | 兼容与一次迁移 · `export_raw_events`、`translate_events`、`build_translation_preview`、`build_entity_db`、`migrate_contextual_aliases` | 未发现当前内核、增强或发布工作流依赖。可随旧目录停用，保留 Git 记录。不要拿旧单文件重建或覆盖新分片 |
+
+## 脱离旧工程复核
+
+将本仓的 `core`、`enhancement`、`knowledge` 与根下的许可文件和 README 导出到新目录，不包含 `v1` 或任何目录链接。外部只提供待核的原始输入、已知版本和对照实现。2026-12-27 本机验证如下。
+
+- 重新构建 Windows wheel、Python 源码包和 Web 归档。两个 CPython 版本和 Node 的基础与结构样例通过。两版 203,540 行的基础字段及两端结构见[逐行对照](LAU_BASELINE.md#本地-011-的结构解析与旧结果)。
+- [独立采集与归档对照](COLLECTION.md#1624-对照实例)覆盖 266 个实体。无下载依赖时用同一批输入复算，累计候选、增量、差异与摘要共 414 个文件逐字节相同。历史索引只需从固定快照取出代表样本 JSON，就能复核 91 条索引与 92 条决定的对应关系。
+- [参考更新](REFERENCE.md)从同一批原件独立生成 11,030 份相同的实体文件。清单只有生成时间变化。使用候选和累计原参考分别构建的插件内容相同。两轮语料、两版逐行报告与增强修订均可复现。
 
 ## 旧数据消费与移除条件
 

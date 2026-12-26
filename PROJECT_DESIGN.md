@@ -15,6 +15,7 @@
 - `core/` 是独立 Cargo 工作区。根 crate 维护输入输出、主体边界、技能标记、英雄动作、对象线索、地图和分组。python 和 web 仅封装批量转换、错误与版本。构建及运行均不需要知识库。内核版本和协议号来自共享 Rust crate。Python 扩展从自己的 Cargo 清单读取包号，Web 构建时将 npm 包号写入 JS，运行时从 WASM 读取内核版本。
 - Python 由 PyO3 直接借用字符串，原名随结果返回。Web 由 TypeScript 负责输入编码和字段还原，单线程 WASM 实例复用线性内存。每次同步调用后立即读取静态标签和原名片段，扩容后重建视图。Rust 的 JSON 功能用于原生样例对照，两个安装包都不需要在调用时序列化整批。
 - 协议 1 一行对应一条声明。输入完整 raw_event_name、category 与 scope。champion 显式给 alias，map 用系统分类，unknown 保留原名。输出带原名、excluded、tag、group、detail、slot、marker、target 和可分离的目标皮肤线索。TFT/TFTM 用 excluded 指示宿主保留既有分类和分组。普通未知结果用 other、空串及 null 表达。完整解析与轻量检索共用技能判定，保留原始大小写和可空主体，不能由分类反推。
+- [可选结构](core/README.md#可选的结构解析)用相同输入单独解析。只有完整结构成立时返回动作、主体及能区分的阶段、编号、组件、条件或对象片段。技能、组件、阶段各自的编号分别保留。只解析某一段成功时整条返回空，原分类与技能检索不受影响。
 - 对象解析单独接收完整 target 序列和当前名单。静态标记按整词匹配。姓名优先完整匹配，连写只取唯一完整拆法，歧义留空。按名单下标回传内部名，显式主款编号保持原串。宿主负责验证主款，生成关联对象和本地化显示。
 - `knowledge/` 保持原始路径层次。增强构建只读取英雄参考、contextual/champions、phases、display_labels 和 normalization，以及自己的选词。累计原名可用于离线核验。V1 的精确决定和未批准数据不参与构建。
 - 内核行为修订需复核两端，破坏性协议变化另起协议号。插件格式和内容修订独立。宿主锁定各自已验版本，支持逐端回退。兼容期内原有描述、检索和交付保持原义。
@@ -23,7 +24,7 @@
 
 维护者从共享语料核对结构、语义及反例。依赖具体对象和语言的知识留在 enhancement，可用输入三字段稳定识别的通用规律经复核写进 core/src。分类可以扩展，变化按[迁移清单](docs/MIGRATION.md)列明新旧结果、兼容性与成本。工作流只从 core 构建软件包。没有词库到运行时的自动导入路径。
 
-V1 暂时从 knowledge 取历史输入。采集、审计证据和解释能力分别迁移后，旧 Python 工程及其链接退出。下文 V1 设计用于查阅历史行为。
+[独立采集](docs/COLLECTION.md)保存按实体去重的原名，保留版本身份、容器与来源。需要比较同名出现次数和媒体关联时查[逐行归档](docs/CORPUS.md)。[累计参考候选](docs/REFERENCE.md)可在隔离目录试构建，未确认的候选不会改变当前增强包。旧判断按[固定快照和历史索引](docs/V1_INVENTORY.md)追溯。下文 V1 设计用于查阅历史行为。
 
 ## 事件翻译插件
 
@@ -47,7 +48,9 @@ V1 暂时从 knowledge 取历史输入。采集、审计证据和解释能力分
 | [复核](enhancement/src/lol_event_enhancement/event_plugin_report.py) | 一至两份常规英雄明细和同一读取器 → 新旧解释、同名分组和版本差异 | 保留浏览行，按声明键比较版本。报告供维护者核对，运行时无需报告 |
 | 宿主适配 | 已有列表项和可选描述 → 展示标题 | 由各调用方负责。V4 的游戏目录、离线库和 CLI 复用一个读取器，不在前端重写判定 |
 
-[构建模块](enhancement/src/lol_event_enhancement/event_plugin_build.py)按 [enhancement/data/event-plugin.yaml](enhancement/data/event-plugin.yaml) 的范围从参考与规则中提取少量数据。先在内存中生成并用[独立读取器](enhancement/src/lol_event_enhancement/event_plugin.py)校验完整字节，再分别替换读取器副本和 JSON。[入口脚本](enhancement/scripts/build_event_plugin.py)让 uv 只安装 YAML 解析依赖。格式 2 允许组件、分段、条件与对话分别保留自己的含义，读取器也兼容旧数据。宿主内置可信读取器，同格式更新时只需替换 JSON。
+[构建模块](enhancement/src/lol_event_enhancement/event_plugin_build.py)按[选词范围](enhancement/data/event-plugin.yaml)从参考与规则中提取少量数据。[入口脚本](enhancement/scripts/build_event_plugin.py)让 uv 只安装 YAML 解析依赖。格式 3 为专属组件保留事件前缀、英雄、完整拼写和可用尾部，兼容读取格式 1、2。整名有冲突时本条不增强。
+
+构建先用[独立读取器](enhancement/src/lol_event_enhancement/event_plugin.py)校验完整字节，按摘要保存数据与清单，再更新常用文件，清单最后写入。宿主内置可信读取器，按[修订清单](docs/EVENT_PLUGIN.md#加载更新与卸载)核实整包后再切换。旧的单文件加载仍可使用。
 
 ### 怎样从旧仓库取出有用的部分
 

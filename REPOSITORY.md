@@ -11,15 +11,16 @@
 | [LICENSE](LICENSE) 和 [NOTICE](NOTICE) | 全仓原创内容的 AGPL-3.0-only 正文、来源与自愿请求。两端包各带一份，Python 另带[第三方声明](core/python/THIRD_PARTY_NOTICES) |
 | [core](core/README.md) | Cargo 工作区。src 为唯一基础分类逻辑，python 与 web 生成双绑定，tests 验证同一份协议样本 |
 | [enhancement](enhancement/README.md) | 可选插件及归档工具，独立 uv 工程 |
-| [knowledge](knowledge/README.md) | raw、reference、rules、overrides 的唯一源目录，保留历史证据 |
+| [knowledge](knowledge/README.md) | raw、reference、rules、overrides 的源目录和审核索引。独立 uv 工程负责[现场采集](docs/COLLECTION.md)、[参考更新与查词](docs/REFERENCE.md) |
 | [v1](v1/README.md) | 退出中的旧工程，暂存历史工具、契约、质量基线、测试、停用模板 |
-| dist | core/python 与 core/web 存放安装包，plugin 存放独立增强，其余 V1 路径不变 |
+| dist | core/python 和 core/web 存放安装包，plugin 与 plugin-previews 存放增强和试构建。collection、raw-review、reference、corpus 分别存放采集、累计原名候选、参考候选与归档复核结果 |
 
 | 插件相关入口 | 用途 |
 |---|---|
 | [构建命令](enhancement/scripts/build_event_plugin.py) · [构建模块](enhancement/src/lol_event_enhancement/event_plugin_build.py) | 读取 [选词范围](enhancement/data/event-plugin.yaml)、参考与规则，生成 `dist/plugin/` |
 | [独立读取器](enhancement/src/lol_event_enhancement/event_plugin.py) | 宿主只需要这个模块和生成的 `zh_CN.json`，支持 Python 调用、命令行及逐行 JSON |
 | [归档复核命令](enhancement/scripts/report_event_plugin.py) · [复核模块](enhancement/src/lol_event_enhancement/event_plugin_report.py) | 从一至两份明细生成 `dist/plugin-reports/current/` 对照表和摘要。原归档与复核输出不入 Git |
+| [归档增量命令](enhancement/scripts/review_corpus.py) · [语料复核](docs/CORPUS.md) | 按轮次比较声明键和重数，累计英雄原名并汇总待查结构 |
 | [行为检查](enhancement/tests/test_event_plugin.py) · [两版实测](docs/EVENT_PLUGIN_RESULTS.md) | 复核完整词、冲突、降级与真实区分效果 |
 
 本仓库只处理仍属于《英雄联盟》客户端的事件名。云顶之弈 / TFTM 相关事件名不进入 raw 快照、拆解产物、审核报告或对外数据。
