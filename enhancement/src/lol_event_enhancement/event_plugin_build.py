@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import Any
 
 from ruamel.yaml import YAML
@@ -247,7 +247,7 @@ def build_data(root: Path) -> bytes:
     """生成确定性 UTF-8 字节，并使用独立读取器检查整个包。
 
     Args:
-        root: 包含 reference、rules、data 的项目根目录。
+        root: 与 knowledge 并列的 enhancement 工程根目录。
 
     Returns:
         可直接分发的中文包内容。
@@ -256,13 +256,17 @@ def build_data(root: Path) -> bytes:
         OSError: 输入文件不可读。
         ValueError: 资料结构、来源或数据包不符合约定。
     """
+    return _checked_package(root)[0]
+
+
+def _checked_package(root: Path) -> tuple[bytes, event_plugin.EventPlugin]:
+    """从同一份字节取得内容和修订，避免重复解析数据包。"""
     try:
         pack = _assemble(root)
         data = json.dumps(pack, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
             "utf-8"
         )
-        event_plugin.EventPlugin(data)
-        return data
+        return data, event_plugin.EventPlugin(data)
     except (KeyError, TypeError, AttributeError, YAMLError) as exc:
         raise ValueError("请核对英雄参考、阶段、显示词表和插件选词") from exc
 
@@ -279,8 +283,27 @@ def _replace(path: Path, payload: bytes) -> None:
         pending.unlink(missing_ok=True)
 
 
+def _archive(output: Path, data: bytes, plugin: event_plugin.EventPlugin) -> bytes:
+    """先将完整数据与清单存到按摘要命名的独立目录，已存修订只读复核。"""
+    manifest = (json.dumps(plugin.manifest(), ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
+    directory = output / "revisions" / plugin.revision.removeprefix("sha256:")
+    files = {"zh_CN.json": data, "zh_CN.manifest.json": manifest}
+    if directory.exists():
+        if any((directory / name).read_bytes() != payload for name, payload in files.items()):
+            raise ValueError("存档中的增强修订与本次内容不符，请检查已存文件")
+    else:
+        directory.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=directory.parent) as temporary:
+            stage = Path(temporary) / "package"
+            stage.mkdir()
+            for name, payload in files.items():
+                (stage / name).write_bytes(payload)
+            stage.rename(directory)
+    return manifest
+
+
 def build_plugin(root: Path) -> Path:
-    """在校验完成后将可信读取器副本和数据分别放到 dist/plugin。
+    """保留独立修订，在校验后更新 dist/plugin 的读取器、数据与清单。
 
     Args:
         root: enhancement 工程根目录。
@@ -288,10 +311,13 @@ def build_plugin(root: Path) -> Path:
     Returns:
         已生成的中文包文件路径。
     """
-    data = build_data(root)
+    data, plugin = _checked_package(root)
     reader = Path(event_plugin.__file__)
     output = root.parent / "dist" / "plugin"
     output.mkdir(parents=True, exist_ok=True)
+    manifest = _archive(output, data, plugin)
+    # 旧调用方仍可直接读取原路径。需要核对版本的调用方最后才会看到新清单。
     _replace(output / reader.name, reader.read_bytes())
     _replace(output / "zh_CN.json", data)
+    _replace(output / "zh_CN.manifest.json", manifest)
     return output / "zh_CN.json"

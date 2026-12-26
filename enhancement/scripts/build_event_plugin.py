@@ -22,7 +22,7 @@ def main() -> int:
     except (OSError, ValueError) as exc:
         print(f"插件构建失败，请检查源文件与输出目录（{exc}）", file=sys.stderr)
         return 1
-    print(f"已生成 dist/plugin/{path.name}（{path.stat().st_size:,} 字节）与独立读取器 event_plugin.py")
+    print(f"已生成 dist/plugin/{path.name}（{path.stat().st_size:,} 字节）、修订清单与独立读取器 event_plugin.py")
     return 0
 
 

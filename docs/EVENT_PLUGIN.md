@@ -18,6 +18,7 @@
 - [哪些信息可以显示](#哪些信息可以显示)
 - [整名怎样匹配](#整名怎样匹配)
 - [数据文件](#数据文件)
+- [加载、更新与卸载](#加载更新与卸载)
 - [以后怎样接入 V4](#接入-v4)
 - [验证一次更新](#验证一次更新)
 
@@ -56,7 +57,7 @@ uv run --no-project --python 3.15 python -I -S -B dist/plugin/event_plugin.py --
 
 ### 在自己的程序里使用
 
-把 `dist/plugin/` 内的两个文件放在自己的程序旁边。下面的程序可以在没有游戏、V4、V1 或第三方库的 Python 3.12+ 环境中执行。
+把 `dist/plugin/event_plugin.py` 和 `dist/plugin/zh_CN.json` 放在自己的程序旁边。下面的程序可以在没有游戏、V4、V1 或第三方库的 Python 3.12+ 环境中执行。
 
 ```python
 from pathlib import Path
@@ -333,10 +334,38 @@ Play_vo_AnnieQ_cast3D
 
 ### 加载、更新与卸载
 
-1. 宿主显式传入配置好的本地文件。未配置时跳过整个插件。文件读取和解析只在启用或替换时做一次，不占首次声音查询的前置步骤。允许重启后生效，不需要监视目录。
-2. 按格式检查完整内容。拒绝未知格式、语言不符、重复键、别名折叠冲突、错类型、未知字段和枚举、空短语或引用缺失。值只作纯文本。无效包整体不启用，诊断汇总一次，不逐条报错。已声明的 `null` 冲突只影响该 ID。
-3. 一批查询固定使用同一个已校验的只读实例。若宿主支持会话内换包，只在验证成功后一次切换，请求中的旧结果不得覆盖新范围。显式关闭或移除后清掉派生结果，原始清单无须迁移。替换失败时停用本次增强并保留基础路径。
-4. 读取器不另建持久翻译缓存。若复用宿主的页面或检索缓存，增强信息在取出原始结果后生成，或让缓存随读取器实例和来源范围失效。不可把同名多条声明覆盖成一条。
+只用一份本地文件时沿用 `load_optional`。需要核对修订或保留上一版时，用 `load_revision` 加载数据和同名的 `.manifest.json`。程序仍只需 Python 标准库。把读取器放在应用里，更新时只交付数据和清单。
+
+```python
+from pathlib import Path
+from event_plugin import load_revision
+
+folder = Path("dist/plugin")
+active = load_revision(folder / "zh_CN.json", on_error=print)
+if active:
+    print(active.revision, active.manifest()["format"])
+
+# 宿主先记住可用的修订，再考虑换包。缺文件、清单不符或读取器过旧时保留原实例。
+previous = active
+active = load_revision(Path("incoming/zh_CN.json"), previous=previous, on_error=print)
+
+# 明确关闭时清掉实例，即使有旧包也不启用。
+active = load_revision(None, previous=active)
+```
+
+构建器先把完整的两份文件存入 `dist/plugin/revisions/<摘要>/`，再更新 `dist/plugin/` 下的常用路径，最后替换清单。修订为 `sha256:` 加原始 JSON 字节的十六进制摘要，目录名只取摘要部分。数据不变时重建复用同一目录。已存修订损坏时停止构建，保留现场。
+
+| 清单字段 | 核对方法 |
+| --- | --- |
+| `schema`、`format` | 清单使用 `lol-event-revision/1`。数据格式必须与文件一致，当前读取器接受 `lol-event-labels/1`、`/2`、`/3` |
+| `locale`、`scope` | 当前仅支持 `zh_CN` 和 `champion`，仍须由宿主确认常规英雄范围 |
+| `bytes`、`revision` | 字节数与实际内容摘要都要相符。只校验文件配对和内容完整性，来源可信性由交付方保证 |
+
+已经取得字节的程序可用 `EventPlugin(data, manifest=manifest_bytes)` 校验。旧包没有清单时，继续使用来自可信渠道的原文件和 `load_optional`，得到的实例也有 `revision` 和 `manifest()`。数据和清单不含执行入口。内核版本、客户端版本和内容修订分别记录，更新解释无需重发内核。
+
+**回退时只选一份完整数据。** 会话内可直接重新选用保留的实例。下次启动时对上次记下的目录调用 `load_revision(folder / "revisions" / digest / "zh_CN.json")`。没有可用修订时显示基础说明，基础也没有结果时显示完整原名。文件不兼容、错误字段或引用缺失会整包失败，只诊断一次。合法包里的禁用 ID、冲突或单条未命中只影响这一行，不能再从另一版填空。
+
+一批查询固定使用同一个实例。切换来源时丢弃过期请求的派生结果，重新使用原始清单。读取器不监视目录，也不另建持久缓存。宿主复用页面或检索缓存时，按读取器实例和来源范围区分，保留同名多条声明。
 
 ## 接入 V4
 

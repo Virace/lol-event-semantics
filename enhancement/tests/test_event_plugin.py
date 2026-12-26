@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from lol_event_enhancement.event_plugin import EventPlugin, load_optional
+from lol_event_enhancement.event_plugin import EventPlugin, load_optional, load_revision
 from lol_event_enhancement.event_plugin_build import build_data
 from lol_event_enhancement.event_plugin_report import report_plugin
 
@@ -238,6 +238,26 @@ def test_optional_package_failure(data: bytes, tmp_path: Path) -> None:
         assert load_optional(path, on_error=errors.append) is None and len(errors) == 1
     assert valid.describe(event("Annie", "Play_vo_AnnieQ_cast3D")) is not None
     assert load_optional(None) is None
+
+
+def test_revision_fallback(data: bytes, plugin: EventPlugin, tmp_path: Path) -> None:
+    """两个单独可读的包错配时保留旧实例。明确关闭或新版未命中时不能取旧解释。"""
+    source = event("Akali", "Play_sfx_Akali_AkaliEmis_OnMissileLaunch")
+    assert plugin.describe(source) is not None
+    candidate = json.loads(data)
+    del candidate["spell_components"]["sfx"]["Akali"]
+    payload = json.dumps(candidate).encode()
+    path = tmp_path / "zh_CN.json"
+    manifest = path.with_suffix(".manifest.json")
+    path.write_bytes(payload)
+    manifest.write_text(json.dumps(plugin.manifest()), encoding="utf-8")
+    assert load_revision(path, previous=plugin) is plugin
+    assert load_revision(path) is None
+    manifest.write_text(json.dumps(EventPlugin(payload).manifest()), encoding="utf-8")
+    updated = load_revision(path, previous=plugin)
+    assert updated is not None and updated.revision != plugin.revision
+    assert updated.describe(source) is None
+    assert load_revision(None, previous=plugin) is None
 
 
 def test_jsonl_preserves_rows(data: bytes, tmp_path: Path) -> None:

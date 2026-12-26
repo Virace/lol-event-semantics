@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -11,6 +12,7 @@ from types import MappingProxyType
 from typing import NamedTuple, Never, NotRequired, TypedDict
 
 FORMAT = "lol-event-labels/3"
+_REVISION_FORMAT = "lol-event-revision/1"
 _V2 = "lol-event-labels/2"
 _LEGACY = "lol-event-labels/1"
 _BASE_FIELDS = {"format", "locale", "champions", "spells", "attack_tails", "spell_tails", "terms"}
@@ -526,11 +528,12 @@ def _dialogue_rules(
 class EventPlugin:
     """已校验的中文数据包。可跨同一批事件复用，不持有宿主事件或查询缓存。"""
 
-    def __init__(self, data: bytes) -> None:
+    def __init__(self, data: bytes, *, manifest: bytes | None = None) -> None:
         """载入完整的 UTF-8 数据包。
 
         Args:
             data: 由调用方读入的 JSON 字节。
+            manifest: 可选的独立修订清单。给出时必须与本次传入的内容完全相符。
 
         Raises:
             TypeError: 输入不是字节串。
@@ -538,16 +541,24 @@ class EventPlugin:
         """
         if not isinstance(data, bytes):
             raise TypeError("需要 UTF-8 数据包字节")
+        if manifest is not None and not isinstance(manifest, bytes):
+            raise TypeError("需要 UTF-8 修订清单字节")
         try:
             doc = _decode(data, "数据包")
+            expected = _decode(manifest, "修订清单") if manifest is not None else None
         except RecursionError as exc:
-            raise ValueError("数据包嵌套过深") from exc
+            raise ValueError("数据包或清单嵌套过深") from exc
         legacy = doc.get("format") == _LEGACY
         fields = _BASE_FIELDS if legacy else _FIELDS
         if doc.get("format") == FORMAT:
             fields = fields | {"spell_components"}
         if doc.keys() != fields or doc["format"] not in (_LEGACY, _V2, FORMAT) or doc["locale"] != "zh_CN":
             raise ValueError("数据包格式、语种或字段不匹配")
+        self._revision = "sha256:" + hashlib.sha256(data).hexdigest()
+        self._size = len(data)
+        self._format = str(doc["format"])
+        if expected is not None and (type(expected.get("bytes")) is not int or expected != self.manifest()):
+            raise ValueError("数据包与修订清单不匹配")
         terms = _table(doc["terms"], "terms")
         if terms.keys() != (_BASE_TERMS if legacy else _TERMS):
             raise ValueError("显示词表不完整或存在未知词条")
@@ -581,6 +592,22 @@ class EventPlugin:
         )
         self._sound_tails = _tails(doc.get("sound_tails", {}), "sound")
         self._legacy = legacy
+
+    @property
+    def revision(self) -> str:
+        """原始数据字节的内容修订，与读取器、内核和客户端版本相互独立。"""
+        return self._revision
+
+    def manifest(self) -> dict[str, str | int]:
+        """导出本次实际加载的数据身份。清单不包含文件路径或执行入口。"""
+        return {
+            "schema": _REVISION_FORMAT,
+            "format": self._format,
+            "locale": "zh_CN",
+            "scope": "champion",
+            "revision": self.revision,
+            "bytes": self._size,
+        }
 
     def describe(self, event: Mapping[str, object]) -> Description | None:
         """仅为有唯一完整解释的声明返回新对象，不修改输入。
@@ -836,6 +863,26 @@ def load_optional(path: Path | str | None, *, on_error: Callable[[str], None] | 
         if on_error:
             on_error(f"未启用事件翻译，请检查文件、格式与语种（{type(exc).__name__}）")
         return None
+
+
+def load_revision(
+    path: Path | str | None, *, previous: EventPlugin | None = None, on_error: Callable[[str], None] | None = None
+) -> EventPlugin | None:
+    """核对本地数据与同名 .manifest.json 后整包换用，出错时沿用同一范围的旧实例。
+
+    传入 None 表示明确关闭。单条未命中时由宿主显示基础结果，不能再查上一版。
+    """
+    if path is None:
+        return None
+    try:
+        source = Path(path)
+        manifest = source.with_suffix(".manifest.json").read_bytes()
+        return EventPlugin(source.read_bytes(), manifest=manifest)
+    except (OSError, ValueError) as exc:
+        if on_error:
+            fallback = "沿用上一修订" if previous is not None else "保留基础显示"
+            on_error(f"增强修订不可用，{fallback}（{type(exc).__name__}）")
+        return previous
 
 
 def _write_json(row: Description | None) -> None:
