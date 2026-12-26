@@ -23,6 +23,8 @@
 
 ## 已复核的基础结果
 
+2026-12-26 另取 EUW1 Windows 16.24 的两份 GAME BIN 声明表对照 0.1.0 正式包。Python 和 Web/WASM 都符合事先记录的 16 条预期。阿卡丽皮肤 102 的 9 条初遇保留完整对象，`SonaSkin06` 的编号仍为 `06`。亚索原皮的 7 条中，W、R 各有两次声明，`Stop_sfx_Yasuo_YasuoQ3W_OnBuffDeactivate` 的技能标记为 `YasuoQ`，`Play_sfx_Yasuo_YasuoDashWrapper_cast` 为普通 `other`。这些声明均未排除。另验 28 条[共享样例](../core/tests/fixtures/baseline.json)，包含 5 条 TFT 排除。此处只验证分类和技能标记，不从声明推断播放位置。
+
 使用现有两份常规英雄归档。下表按原 CSV 顺序保留所有浏览行，包括未关联媒体的声明，与[项目定位中的关联媒体统计](PROJECT_DIRECTION.md#在现有归档上分别调用两种判断)口径不同。各列可重叠。
 
 | 归档 | 全部行 | 有关联媒体 | 非 other | 有细节 | target 非空 | 分类给出技能槽 | 匹配技能标记 |

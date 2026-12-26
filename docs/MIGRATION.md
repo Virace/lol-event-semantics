@@ -42,20 +42,35 @@ V1 的生成器摘要包含脚本目录里非代码文件、源码、项目配�
 
 ## P4　分端接入与回退
 
-以下是各应用未来可以独立执行的验收方案。两个下游仓库目前都没有开始接入。
+2026-12-26 核对本机源码，LAU `ffc3ae42` 的 `lookup.labels` 和 `lookup.search` 已调用 Python 包，锁定 0.1.0。LAU Web `1915c852` 的 `src/game/semantics.ts` 使用 Web 包 0.1.0 的 `parseMany` 和 `resolveTargets`。这只能确认代码接入。各端实际加载的版本、检索和播放位置仍由宿主验收。对照旧行为时使用 [LAU 的独立历史实现](LAU_BASELINE.md)，不能把已转调同一包的函数当作独立预期。
 
 | 入口 | 保留在原处的处理 | 改接后逐项比较 |
 | --- | --- | --- |
 | LAU 目录和工作台 | `browse._events` 关联、合并及 prime_alias，`interactions.annotate` 依名单校正 | 先按 excluded 保留 TFT 旧分类和分组。其余行将完整 target 和名单交给 resolve_targets / resolveTargets，核实后填 subjects。只有 other 被确认关联英雄时升为 dialogue 并重算 group |
 | CLI 与集合 | 查询词、技能名、未知查询与无匹配的提示 | 调用 skill_markers / skillMarkers 或复用 marker 生成检索证据，补省略的主体。按原名、槽位、技能名和媒体 ID 对比命中集合 |
 | 离线库与导出 | `event_terms` 的真实容器分支，`_description` 的语言、首选、标题和大厅优先级 | 两种语言、music_sfx、同号不同来源的路径、默认与描述式文件名、重试和实际文件 |
-| LAU Web | `src/game/events.ts` 在声明去重后批量取基础结果，保留已有事件图和定位 | 保留 name/hash/category、bank、targets、状态、顺序与片段。按工作台契约省略空值。切源废弃旧请求，实测试听、下载、冷启动和批量耗时 |
+| LAU Web | `src/game/listing.ts` 将声明交给 `semantics.ts` 分批解析，保留已有事件图和定位 | 保留 name/hash/category、bank、targets、状态、顺序与片段。按工作台契约省略空值。切源废弃旧请求，实测试听、下载、冷启动和批量耗时 |
 
 先并行对照，不影响用户结果。一次迁移一个入口，记录旧依赖版本及输入输出。零未解释差异且无有效结果丢失才切换。若出错，退回原依赖和原入口，不重写历史任务或媒体索引。TFT/TFTM 和仍未验证的范围继续交由宿主。独立包装成功、字段一致和用户实际拿到文件是三项不同的验收。
 
 ## P5　按内容独立更新详细解释
 
 从原名和范围独立调用现有插件。检验两边命中、仅一边命中、都未命中及冲突，记录新增区分和误解释。接入时先约定可选展示字段，保留复制、检索、旧工作台及原件选择。缺包、坏包、过新格式、切源和关闭时回到兼容包或基础显示。用独立新版本复查，分别测首屏、解释可见时间、内存和传输量。再决定是否通过 Cloudflare 分发经过校验的静态数据，保留前一修订和离线路径。
+
+## 从旧规则迁入一条解释
+
+先找同组中实际难以区分的两条原名，保留版本、原始分类、来源范围和没有关联媒体的行。沿原名回查参考 ID、上下文规则及审核出处。历史判断里的适用条件和冲突与解释同样重要。
+
+| 原名中的证据 | 适合放在哪里 | 哪种简化会出错 |
+| --- | --- | --- |
+| `AnnieBasicAttack2_OnHit`、`NeekoQ_hit3` | 通用结构。动作、技能、组件和阶段的编号各跟随自己的词，保留原串 | 将变体 2 说成第二次攻击，或把命中 3 写成 Q3 |
+| `AkaliEmis`、`AkaliEbattack` | [阿卡丽的组件证据](../knowledge/rules/contextual/champions/Akali.yaml)。增强时连同主体、动作和已核实的尾部一起判断 | 两条都只剩 E。无法表达区别时留待复核 |
+| `CaitlynWSnare` | [规则](../knowledge/rules/contextual/champions/Caitlyn.yaml)有模式限制，依据涉及 VO 命中。只在能核实完整范围时采用 | 外推到普通 SFX 的 `OnBuffActivate`，与 `CaitlynW_buffactivate` 重新同名 |
+| `YasuoDashWrapper_cast`、`AnnieTibbers_AnnieR_buffactivate_loop` | [历史别名](../knowledge/rules/contextual/champions/Yasuo.yaml)和[主体限制](../knowledge/rules/contextual/champions/Annie.yaml)可用于复查。范围不足时保留原名 | 把别名当成明确的 E 检索标记，或把召唤物当成安妮本人 |
+
+通用判断只能使用原名、原始分类与调用者给出的可信范围。若还要知道某英雄的具体技能、皮肤、模式或语言资料，留给增强或宿主核实。条件缺失、整名有互斥读法或未知尾部时放弃该解释。未命中不影响独立的基础分类和检索标记。
+
+复查时保留上版包，用相同输入分别统计新增解释、原有解释变化、新分开和失去区分的行。按[插件报告](EVENT_PLUGIN.md#验证一次更新)回查有变化的整组，核对反例与来源。只有能说明旧结果为何错误时才按修正记录。复用过的归档能检验回归，不能证明下一批客户端的准确率。
 
 ## V1 退出条件
 
