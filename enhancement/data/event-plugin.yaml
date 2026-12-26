@@ -10,8 +10,14 @@ numbered_phases:
   missilecast: ['1', '2']
   cast: ['1', '2']
   OnCast: ['2']
-  detonate: ['1', '2', '3']
+  detonate: ['1', '2', '3', '4']
+  loop: ['1', '2', '3', '4']
 spell_tails:
+  # 按完整拼写纳入，不能对所有词忽略大小写。Cast 与 OnCast 在塞恩的 E 下并存。
+  Hit: {phase: hit}
+  onhit: {phase: hit}
+  oncast: {phase: cast}
+  onmissilelaunch: {phase: missile_launch}
   cast2D: {phase: cast, dimension: 2D}
   hit3D: {phase: hit}
   cast3DAlly: {phase: cast, side: ally}
@@ -211,3 +217,130 @@ terms:
 # FizzPiercingStrike 是淘气打击，不能把 Piercing 的 P 解成被动。
 spell_aliases:
   Fizz: [PiercingStrike]
+
+# 英雄专属组件以完整动作段为键。alias 指向该英雄在 rules/contextual/champions
+# 的人工规则，省略时用动作段本身。sfx / vo 是事件前缀，不能用来推断媒体类型。
+# 只有列出的完整尾部和编号成立，不能把整组规则降为不限前缀的技能 ID。
+spell_components:
+  sfx:
+    Akali:
+      AkaliEbattack: {alias: Ebattack, tails: [cast, hit]}
+      # cloudhit 与 Hit 并存，不能都简写为“命中”。
+      AkaliEmis: {alias: Emis, tails: [Hit, land, OnMissileLaunch]}
+    Akshan:
+      AkshanWRevive: {tails: [buffcast]}
+    Anivia:
+      FlashFrostSpell: {tails: [OnCast, OnHit, OnMissileLaunch]}
+    Ashe:
+      FrostArrow: {tails: [OnCast, OnHit, OnMissileLaunch]}
+      VolleyAttackWithSound: {tails: [OnMissileLaunch, OnHit]}
+      VolleyCenterAttack: {tails: [OnHit]}
+      VolleyRightAttack: {tails: [OnHit]}
+      VolleyRank: {tails: [OnCast], variants: ['2', '3', '4', '5']}
+    Bard:
+      P_Drone: {alias: P, tails: ['01', '02', '03', '04', '05']}
+    Brand:
+      # P 与后续的引爆或火焰标记构成完整组件。标记编号和循环编号可以不同。
+      P: {tails: [detonate1, detonate2, detonate3, detonate4]}
+      P_firemark: {alias: P, tails: [loop1, loop2, loop3, loop4], variants: ['1', '2', '3']}
+    Briar:
+      BriarEMis: {alias: EMis, tails: [missilecast, missilelaunch, OnHit]}
+    Darius:
+      DariusHemoMax: {alias: HemoMax, tails: [loop, OnBuffActivate, OnBuffDeactivate]}
+    Evelynn:
+      EvelynnQlinemissile: {alias: Qlinemissile, tails: [OnHit]}
+      EvelynnWcharmvfx: {alias: Wcharmvfx, tails: [OnBuffCast]}
+    Fiddlesticks:
+      FiddlesticksQmissilefear: {alias: Qmissilefear, tails: [OnHit, OnMissileLaunch]}
+      FiddlesticksQmissilenofear: {alias: Qmissilenofear, tails: [OnMissileLaunch]}
+      FiddlesticksQpassiveterrify: {alias: Qpassiveterrify, tails: [OnBuffActivate]}
+      FiddlesticksScarecrowEffigy: {alias: ScarecrowEffigy, tails: [OnHitLocation]}
+      FiddlesticksWcosmeticmissilebig: {alias: Wcosmeticmissilebig, tails: [OnMissileCast]}
+      FiddlesticksWdrain: {alias: Wdrain, tails: [OnBuffActivate]}
+      FiddlesticksWDrain: {alias: Wdrain, tails: [OnBuffActivate]}
+    Gnar:
+      GnarBigQMissile: {tails: [hit, OnMissileLaunch]}
+      GnarBigQRockGround: {tails: [hit]}
+      GnarTransform: {tails: [OnBuffActivate]}
+      GnarTransformBack: {tails: [buffactivate]}
+      GnarTransformSoon: {tails: [OnBuffActivate]}
+    Illaoi:
+      IllaoiTentacleSpawn: {alias: TentacleSpawn, tails: [buffactivate]}
+      IllaoiTentacleSpawnTrail: {alias: TentacleSpawnTrail, tails: [buffactivate]}
+    Ivern:
+      IvernMinionHarvestStacks: {alias: MinionHarvestStacks, tails: [OnBuffActivate]}
+    Janna:
+      SowTheWindCastMarker: {tails: [cast]}
+    Katarina:
+      # 空串保留没有编号的写法，不补数字 1。
+      KatarinaQdaggerarc: {alias: Qdaggerarc, tails: [OnMissileLaunch], variants: ['', '2', '3']}
+      KatarinaQDaggerArc: {alias: Qdaggerarc, tails: [OnMissileLaunch], variants: ['', '2', '3']}
+    Kayle:
+      KayleEnrage: {alias: Enrage, tails: [buffactivate]}
+      KayleEnrageConeMis: {alias: EnrageConeMis, tails: [hit, OnMissileCast]}
+      KayleEnrageConeMisUpgrade: {alias: EnrageConeMisUpgrade, tails: [cast]}
+      KayleEnrageReady: {alias: EnrageReady, tails: [buffactivate]}
+      KayleEnrageSwing: {alias: EnrageSwing, tails: [cast]}
+    Kled:
+      KledRemountDash: {alias: RemountDash, tails: [OnBuffCast]}
+      KledRiderQ: {alias: RiderQ, tails: [OnCast]}
+      KledRiderQMissile: {alias: RiderQMissile, tails: [OnHit, OnMissileCast, OnMissileLaunch]}
+    Lulu:
+      LuluFaerieShield: {alias: FaerieShield, tails: [OnBuffActivate, OnBuffDeactivate]}
+    Malzahar:
+      MalzaharVoidling: {alias: Voidling, tails: [buffactivate, buffdeactivate]}
+    Maokai:
+      MaokaiEmissilebrush: {alias: Emissilebrush, tails: [OnMissileLaunch]}
+      MaokaiQknockback: {alias: Qknockback, tails: [OnBuffActivate]}
+      MaokaiWroot: {alias: Wroot, tails: [OnBuffCast]}
+    MasterYi:
+      WujuStyleSuperCharged: {tails: [OnBuffActivate, OnBuffDeactivate]}
+    Naafiri:
+      NaafiriPackmate: {alias: Packmate, tails: [buffactivate, buffdeactivate]}
+    Pyke:
+      PykePassiveVFX: {tails: [buffactivate]}
+    Qiyana:
+      QiyanaRMis: {alias: Rmis, tails: [OnHit, OnMissileLaunch]}
+      QiyanaRmis: {alias: Rmis, tails: [OnMissileCast]}
+    Rengar:
+      RengarEEmp: {alias: Eemp, tails: [OnCast]}
+      RengarEEmpmis: {alias: Eempmis, tails: [OnHit, OnMissileLaunch]}
+      RengarEemp: {alias: Eemp, tails: [oncast]}
+      RengarEempmis: {alias: Eempmis, tails: [OnHit, OnMissileLaunch, onhit, onmissilelaunch]}
+      RengarWEmp: {alias: Wemp, tails: [OnCast]}
+      RengarWemp: {alias: Wemp, tails: [OnCast]}
+    Shen:
+      ShenRshield: {alias: Rshield, tails: [OnBuffActivate, OnBuffCast, OnBuffDeactivate]}
+      ShenRtargetTracker: {alias: RtargetTracker, tails: [OnBuffActivate]}
+    Skarner:
+      SkarnerQRockThrow: {tails: [OnCast]}
+    Taliyah:
+      TaliyahQBigMis: {tails: [missilecast]}
+      TaliyahQMisBig: {tails: [cast, hit, missilecast]}
+    Teemo:
+      TeemoRBounce: {tails: [missilecast]}
+    Tryndamere:
+      BloodlustParticle: {tails: [OnBuffActivate, OnBuffDeactivate]}
+    TwistedFate:
+      BlueCardPreAttack: {alias: BlueCardPreattack, tails: [OnBuffActivate, OnCast]}
+      BlueCardPreattack: {tails: [OnBuffActivate]}
+      CardmasterStackParticle: {tails: [OnBuffActivate]}
+    Yuumi:
+      YuumiQCast: {alias: Qcast, tails: [OnMissileLaunch]}
+      YuumiQcast: {alias: Qcast, tails: [OnCast, OnMissileLaunch]}
+      YuumiQskillshot: {alias: Qskillshot, tails: [OnMissileLaunch]}
+    Zac:
+      zacrebirthstart: {alias: rebirthstart, tails: [OnBuffActivate]}
+    Zed:
+      ZedShadowDash: {tails: [OnCast]}
+  vo:
+    Ashe:
+      VolleyRank: {tails: [cast3D], variants: ['1', '2', '3', '4', '5']}
+    LeeSin:
+      BlindMonkEOne: {tails: [cast3D]}
+      BlindMonkQOne: {tails: [cast3D]}
+      BlindMonkQTwo: {tails: [cast3D]}
+      BlindMonkRKick: {tails: [cast3D]}
+      BlindMonkWOne: {tails: [cast3D]}
+    Warwick:
+      WarwickRmiss: {alias: Rmiss, tails: [OnBuffActivate]}

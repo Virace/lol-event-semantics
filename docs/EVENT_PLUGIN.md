@@ -1,6 +1,6 @@
 # 可选事件翻译插件
 
-只需 [event_plugin.py](../enhancement/src/lol_event_enhancement/event_plugin.py) 和同目录的 `zh_CN.json` 即可离线解释英雄音频事件。支持 Python 调用、命令行和跨程序逐行查询。**当前生成格式 2，读取器也能读取格式 1。V4 尚未接入。** [两版对照](EVENT_PLUGIN_RESULTS.md)使用本机两套客户端的归档。仓库现有 `lookup-normalized-event` 仍查询 [V1 数据集](../CONSUMPTION.md)。
+只需 [event_plugin.py](../enhancement/src/lol_event_enhancement/event_plugin.py) 和同目录的 `zh_CN.json` 即可离线解释英雄音频事件。支持 Python 调用、命令行和跨程序逐行查询。**当前生成格式 3，读取器兼容格式 1、2。V4 尚未接入。** [两版对照](EVENT_PLUGIN_RESULTS.md)使用本机两套客户端的归档。仓库现有 `lookup-normalized-event` 仍查询 [V1 数据集](../CONSUMPTION.md)。
 
 用户在安妮的列表中看到六条「普攻」。其中三条是出手、弹道发射、命中，另外三条属于变体 2。插件的工作就是把这些差别告诉用户，同时让他随时能复制完整原名。移除翻译文件后，列表恢复原有标题，六条声音仍在原处。
 
@@ -126,7 +126,7 @@ print(" · ".join(row["parts"]) if row else event["raw_event_name"])
 | `action`、`parts` | 必有。动作键如 `basic_attack`、`crit_attack`、`spell`、`kill`、`dialogue`。`parts` 是按顺序显示的非空纯文本短语列表，无需宿主自己翻译枚举 |
 | `skin_token` | 主体明写的皮肤标记，如 `Skin08`。保留前导零，不代表用户选择或实际归属 |
 | `slot`、`spell_variant` | 仅技能有 `slot`，取 `P/Q/W/E/R`。若为 `AkshanE3`，两项分别为 `E` 和字符串 `"3"`，显示「E3」 |
-| `component`、`variant` | 组件如 `attack`、`left_missile`、`shield`。`variant` 表示紧邻的攻击、飞弹或待机编号。`KaisaQLeftMissile6` 给出 `slot=Q`、`component=left_missile`、`variant="6"` |
+| `component`、`variant` | 组件如 `attack`、`left_missile`、`shuriken_flip_missile`。`variant` 保留攻击、待机或组件编号。`KaisaQLeftMissile6` 给出 `slot=Q`、`component=left_missile`、`variant="6"` |
 | `phase`、`phase_variant` | 攻击、技能及分段音效返回阶段。`NeekoQ_hit3` 给出 `phase=hit` 和 `phase_variant="3"`。与 `spell_variant` 分开，不能读成 Q3 |
 | `segment` | 音效有分段且还带起止时出现。`loop_buffactivate` 表示 `segment=loop` 和 `phase=audio_start` |
 | `side`、`condition` | `side` 为 `ally` 或 `enemy`。`condition` 记录完整条件，例如 `minion`、`self`、`first_move`、`general`。不推断谁施放或谁收听 |
@@ -173,6 +173,17 @@ print(" · ".join(row["parts"]) if row else event["raw_event_name"])
 | Zoe | `Play_vo_Zoe_Move2DFirstEnemyEzreal` | 首次移动 · 敌方 · 伊泽瑞尔 |
 | Xayah | `Play_vo_Xayah_Chat3DRakanNear_Taunt3DGeneral01_Chat2_01` | 对话2 · 洛（近处） · 通用嘲讽01 · 变体01 |
 
+格式 3 能区分同一技能里的专属组件。阿卡丽的两条 E 分别有[手里剑与二段攻击的依据](../knowledge/rules/contextual/champions/Akali.yaml#L4)。布兰德的 `firemark2_loop3` 同时含有组件编号 `variant="2"` 和阶段编号 `phase_variant="3"`。巴德的 `01` 只给出组件编号，不能据此补一个阶段。
+
+| 范围 | 完整原名 | 结果或理由 |
+|---|---|---|
+| Akali | [`Play_sfx_Akali_AkaliEmis_OnMissileLaunch`](../knowledge/raw/events/champions/84.txt#L718) | E · 隼舞手里剑 · 弹道发射 |
+| Akali | [`Play_sfx_Akali_AkaliEbattack_hit`](../knowledge/raw/events/champions/84.txt#L716) | E · 隼舞二段攻击 · 命中 |
+| Brand | [`Play_sfx_Brand_P_firemark2_loop3`](../knowledge/raw/events/champions/63.txt#L464) | 被动 · 灼烧标记2 · 循环3 |
+| Bard | [`Play_sfx_BardSkin08_P_Drone_01`](../knowledge/raw/events/champions/432.txt#L105) | 被动 · 木灵01 |
+| Akali | [`Play_sfx_Akali_AkaliEmis_cloudhit`](../knowledge/raw/events/champions/84.txt#L719) | 不增强。`cloudhit` 与普通 `Hit` 并存，只取「命中」会丢掉区别 |
+| Caitlyn | [`Play_sfx_Caitlyn_CaitlynWSnare_OnBuffActivate`](../knowledge/raw/events/champions/51.txt#L494) | 不增强。[`WSnare` 的依据](../knowledge/rules/contextual/champions/Caitlyn.yaml#L12)限于 Jade 模式，不能套用到常规英雄音效 |
+
 ## 整名怎样匹配
 
 先保留完整输入，标记可能的区间，再验证每种读法。允许多个候选引用同一段字符。只有**整条解释成立**后，才决定标题可以省略什么。
@@ -200,6 +211,7 @@ Play_vo_AnnieQ_cast3D
 主体段   {英雄内部名}[Skin{数字串}]
 攻击     {前缀}{主体段}_{英雄内部名}{攻击整词}[变体]_{攻击尾部}
 技能     {前缀}{主体段}_{完整技能ID}[技能编号 或 组件及其可选变体]_{技能尾部}
+专属组件 {前缀}{主体段}_{核实的组件拼写}[组件编号]_{该组件允许的完整尾部}
 短技能   Play_vo_{完整技能ID}_{单段技能尾部}
 动作音效 Play_sfx_{主体段}_{音效动作}_{音效尾部}
 语音     Play_vo_{主体段}_{语音整词 或 互动前缀及完整对象}
@@ -208,7 +220,7 @@ Play_vo_AnnieQ_cast3D
 
 1. 主体段必须完整等于当前英雄内部名加可选皮肤标记。仅英雄别名唯一对应时忽略 ASCII 大小写。皮肤数字串用 `[0-9]+`，攻击变体用 `[1-9][0-9]*`。完整技能 ID、动作和尾部逐字匹配。攻击词前的第二个英雄名也必须与范围一致。
 2. 技能 ID 按当前英雄查表。短技能还要求 ID 以该英雄别名起始。`RellW_Dismount` 是[完整 ID](../knowledge/reference/champions/Rell.yaml#L325)，`hit_minion` 是完整尾部。读取器分别尝试单段、双段尾部，不能在首个下划线处提前结束。
-3. 只有完整的「英雄内部名 + Q/W/E/R」技能 ID 与槽位一致，才允许追加选定的技能编号。带组件时需同时验证左侧完整 ID、组件拼写、阶段和适用范围。`RecastMissile` 限厄加特 R，左右飞弹限卡莎 Q。`P` 本身不构成被动证据。
+3. 只有完整的「英雄内部名 + Q/W/E/R」技能 ID 与槽位一致，才允许追加选定的技能编号。通用组件还需验证左侧完整 ID、组件拼写、阶段和适用范围。`RecastMissile` 限厄加特 R，左右飞弹限卡莎 Q。专属组件另查英雄、事件前缀和整段拼写。布兰德音效里允许 `P_detonate4`，不能凭 `P` 接受 `P_OnCast`。
 4. 尾部按动作分别查表。`cast3DAlly`、`cast3DEnemy` 和 `cast3D` 不能互相吞掉条件。带主体的语音技能可以在 `cast3D` 或 `hit3D` 后跟一个完整英雄或群体名。动作音效的 `buffactivate` 译作「开始」，技能的 `OnBuffActivate` 译作「效果激活」。
 5. 互动要求前缀允许的一个完整对象。只给出群体名时不细分阵营、族群和地区。英雄后缀皮肤、多对象连写或词义有冲突时不截取前半段。对话只接受已核实的霞洛配对及距离各自允许的动作。`Move2DStandard` 在对话里可以描述底层动作，单独出现仍沿用宿主。
 6. 两种完整解释涉及的角色、条件、编号等全部相同才可合并。存在禁用 ID、互相冲突的完整读法、未解释的前缀或尾部时，返回空结果。
@@ -233,7 +245,24 @@ Play_vo_AnnieQ_cast3D
 
 [构建器](../enhancement/src/lol_event_enhancement/event_plugin_build.py)只选取有 Data Dragon 中文名的常规英雄，核对参考清单和来源。按英雄和完整 ID 聚合全部槽位证据。唯一对应被动的完整 ID 可指向 P，发生冲突时保留 `null`。历史别名先核实英雄、规则种类、适用范围和依据。[选词文件](../enhancement/data/event-plugin.yaml)列出接受的拼写。[阶段表](../knowledge/rules/phases.yaml)、[展示词表](../knowledge/rules/display_labels.yaml)和[常用词](../knowledge/rules/normalization.yaml)提供已核实的含义和用词。
 
-相同输入生成相同字节，不写入游戏补丁号、路径或时间。构建先验证数据，再将读取器和 JSON 分别写入 `dist/plugin/`。升级格式 2 时，先更新可信读取器，再换数据包。已有格式 1 包仍按原协议读取。只支持格式 1 的旧程序遇到格式 2 应停用增强。
+相同输入生成相同字节，不写入游戏补丁号、路径或时间。构建先验证数据，再将读取器和 JSON 分别写入 `dist/plugin/`。升级格式时，先更新可信读取器，再换数据包。格式 1、2 仍按各自的原协议读取。旧程序遇到不兼容的新包应停用增强。
+
+### 格式 3
+
+`format=lol-event-labels/3` 沿用下列[格式 2](#格式-2)各表，另须提供 `spell_components`。按 `sfx` 或 `vo`、英雄内部名、组件拼写依次查表。例如 `spell_components.sfx.Akali.AkaliEmis` 的内容如下。
+
+```json
+{
+  "slot": "E",
+  "key": "shuriken_flip_missile",
+  "label": "隼舞手里剑",
+  "tails": ["Hit", "land", "OnMissileLaunch"]
+}
+```
+
+- `slot` 为该英雄已有的槽位。`key` 对应返回的 `component`，`label` 用在 `parts`。构建时从指定英雄的人工高置信度技能组件规则取这三项。前缀限制必须吻合，带模式等无法保留的限制时拒绝构建。选词文件里的 `alias` 仅用于引用源规则。
+- `tails` 逐一列出允许的完整 `spell_tails` 键。可选 `variants` 列出在组件拼写后允许的编号字符串 `"1"` 至 `"9"`，空串表示无编号，省略此表只接受无编号。另一种写法是将 `"01"` 至 `"09"` 直接列为尾部，保留前导零并省略阶段，此时不再追加前一种编号。
+- 只匹配列出的组合。专属组件不写入通用技能 ID 表。遇到该拼写的禁用 ID、槽位矛盾或另一种不同的完整解释，这条事件返回空结果，其他拼写仍然可用。
 
 ### 格式 2
 
@@ -346,6 +375,8 @@ uv run --python 3.15 enhancement/scripts/report_event_plugin.py dist/plugin-repo
 ```
 
 [复核脚本](../enhancement/scripts/report_event_plugin.py)默认读取 `dist/plugin/zh_CN.json`。它按原顺序将同名 CSV 和 `summary.json` 写入 `dist/plugin-reports/current/`，不会改写输入。可用 `--data` 和 `--output-dir` 指定不同的测试包和报告目录。输入文件名须互不相同。复查上一轮输出时，另选输出目录，避免覆盖。
+
+上面两份原归档保存的是格式 1 结果。要复查[格式 3 相对格式 2 的增量](EVENT_PLUGIN_RESULTS.md)，先用保存的格式 2 包和原归档单独生成基准报告，再以该报告的两份 CSV 为输入运行格式 3。两次指定不同的 `--output-dir`，保留两组摘要中的包和输入表校验值。
 
 - 输入为带表头的 UTF-8 CSV。必需列为 `内部名`、`原始分类`、`事件原名`、`事件哈希`、`声明皮肤序号`、`媒体类型`、`基础分类`、`基础说明`、`已有对象`、`关联位置数`。前四列标识声明，最后一列是非负整数。调用方应已排除其他模式，保留同名声明、无媒体行和原有顺序。
 - 可附 `插件中文` 及旧结构字段，工具把原中文放进 `基准中文`，比较所有双方都有的字段。无旧翻译时以空结果为基准。`英雄`、`客户端技能名` 和对应的 `客户端技能槽` 可省略。旧表若只有 `技能`，用它标记客户端技能名的所属槽位。

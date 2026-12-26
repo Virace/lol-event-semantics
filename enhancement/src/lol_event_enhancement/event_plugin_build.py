@@ -25,6 +25,30 @@ def read_yaml(path: Path) -> dict[str, Any]:
     return data
 
 
+def _context(root: Path, actor: str) -> dict[str, Any]:
+    """actor 只能来自已核实的常规英雄参考。"""
+    doc = read_yaml(root.parent / "knowledge" / "rules" / "contextual" / "champions" / f"{actor}.yaml")
+    if doc["scope"] != "champion" or doc["owner"] != actor or not isinstance(doc["aliases"], dict):
+        raise ValueError(f"技能别名范围错误 {actor}")
+    return doc["aliases"]
+
+
+def _spell_rule(rules: dict[str, Any], actor: str, key: str, *, prefix: str | None = None) -> dict[str, Any]:
+    """只迁移能保留全部限制的人工判断。纯技能别名无法表达事件前缀限制。"""
+    rule = rules[key]
+    if (
+        not isinstance(rule, dict)
+        or rule["kind"] != "champion_spell_component"
+        or rule["source"] != "manual_contextual_alias"
+        or rule["confidence"] != "high"
+        or rule["spell"] not in ("p", "q", "w", "e", "r")
+        or rule.keys() - {"kind", "source", "confidence", "spell", "component", "label", "note", "asset_kind"}
+        or ("asset_kind" in rule and (not prefix or rule["asset_kind"] != prefix))
+    ):
+        raise ValueError(f"技能组件的来源或适用范围需要复核 {actor}/{key}")
+    return rule
+
+
 def _champions(root: Path, aliases: dict[str, list[str]]) -> tuple[dict[str, str], dict[str, dict[str, str | None]]]:
     """按常规英雄名单收集全名和所有技能来源，局部封锁多解 ID。"""
     reference = root.parent / "knowledge" / "reference"
@@ -62,17 +86,11 @@ def _champions(root: Path, aliases: dict[str, list[str]]) -> tuple[dict[str, str
                 slots[record["value"]].add(slot)
 
         if actor in aliases:
-            context = read_yaml(root.parent / "knowledge" / "rules" / "contextual" / "champions" / path.name)
-            if context["scope"] != "champion" or context["owner"] != actor:
-                raise ValueError(f"技能别名范围错误 {actor}")
+            rules = _context(root, actor)
             for key in aliases[actor]:
-                rule = context["aliases"][key]
-                if (
-                    rule["kind"] != "champion_spell_component"
-                    or rule["confidence"] != "high"
-                    or rule["spell"] not in ("q", "w", "e", "r")
-                ):
-                    raise ValueError(f"技能别名依据需要复核 {actor}{key}")
+                rule = _spell_rule(rules, actor, key)
+                if rule["spell"] == "p":
+                    raise ValueError(f"被动组件不能用作普通技能别名 {actor}{key}")
                 slots[actor + key].add(rule["spell"].upper())
 
         # 被动也只凭完整 ID 判定，不能把任意一个 P 当作被动。
@@ -80,6 +98,33 @@ def _champions(root: Path, aliases: dict[str, list[str]]) -> tuple[dict[str, str
     if not champions or aliases.keys() - champions.keys():
         raise ValueError("没有常规英雄或技能别名缺少对应英雄")
     return champions, spells
+
+
+def _spell_components(root: Path, selected: dict[str, Any], champions: dict[str, str]) -> dict[str, Any]:
+    """限定前缀、完整拼写和尾部，不把组件注册为不限范围的技能 ID。"""
+    result: dict[str, Any] = {}
+    for prefix, actors in selected.items():
+        result[prefix] = {}
+        for actor, entries in actors.items():
+            if actor not in champions:
+                raise ValueError(f"技能组件缺少对应英雄 {actor}")
+            rules = _context(root, actor)
+            result[prefix][actor] = {}
+            for stem, scope in entries.items():
+                key = scope.get("alias", stem)
+                head = stem.partition("_")[0].lower()
+                if head not in (key.lower(), (actor + key).lower()) or scope.keys() - {"alias", "tails", "variants"}:
+                    raise ValueError(f"技能组件拼写或范围需要复核 {actor}/{stem}")
+                rule = _spell_rule(rules, actor, key, prefix=prefix)
+                result[prefix][actor][stem] = {
+                    "slot": rule["spell"].upper(),
+                    "key": rule["component"],
+                    "label": rule["label"],
+                    "tails": scope["tails"],
+                }
+                if "variants" in scope:
+                    result[prefix][actor][stem]["variants"] = scope["variants"]
+    return result
 
 
 def _terms(
@@ -180,6 +225,7 @@ def _assemble(root: Path) -> dict[str, Any]:
         "locale": "zh_CN",
         "champions": champions,
         "spells": spells,
+        "spell_components": _spell_components(root, spec["spell_components"], champions),
         "attack_forms": spec["attack_forms"],
         "attack_tails": {
             token: {"phase": "attack_cast" if phase == "cast" else phase} for token, phase in shared.items()

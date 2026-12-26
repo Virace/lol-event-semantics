@@ -132,6 +132,27 @@ def test_attack_conditions_are_complete(plugin: EventPlugin) -> None:
     assert plugin.describe(event("Akali", name.replace("Minion", "Unknown"))) is None
 
 
+def test_hero_component_scope_and_phase(plugin: EventPlugin) -> None:
+    """Akali.yaml 的两条 E 组件各有完整 SFX 证据，Caitlyn 的禁锢规则仅限经典模式。"""
+    missile = plugin.describe(event("Akali", "Play_sfx_Akali_AkaliEmis_OnMissileLaunch"))
+    attack = plugin.describe(event("Akali", "Play_sfx_Akali_AkaliEbattack_hit"))
+    assert missile is not None and missile["component"] == "shuriken_flip_missile"
+    assert missile["parts"] == ["E", "隼舞手里剑", "弹道发射"]
+    assert attack is not None and attack["component"] == "shuriken_flip_followup"
+    assert attack["parts"] == ["E", "隼舞二段攻击", "命中"]
+    assert plugin.describe(event("Akali", "Play_vo_Akali_AkaliEbattack_hit")) is None
+    assert plugin.describe(event("Caitlyn", "Play_sfx_Caitlyn_CaitlynWSnare_OnBuffActivate")) is None
+
+
+def test_hero_component_conflict(data: bytes) -> None:
+    """完整 ID 的相反证据需撤下本条解释，不能用专属词条覆盖，其他组件仍可使用。"""
+    doc = json.loads(data)
+    doc["spells"]["Akali"]["AkaliEmis"] = "W"
+    plugin = EventPlugin(json.dumps(doc).encode())
+    assert plugin.describe(event("Akali", "Play_sfx_Akali_AkaliEmis_OnMissileLaunch")) is None
+    assert plugin.describe(event("Akali", "Play_sfx_Akali_AkaliEbattack_hit")) is not None
+
+
 def test_interaction_roles(plugin: EventPlugin) -> None:
     """分别保留语音中的群体、英雄、技能和配合该技能的对象。"""
     group = plugin.describe(event("Irelia", "Play_vo_Irelia_FirstEncounter3DNoxus"))

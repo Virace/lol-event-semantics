@@ -10,7 +10,8 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import NamedTuple, Never, NotRequired, TypedDict
 
-FORMAT = "lol-event-labels/2"
+FORMAT = "lol-event-labels/3"
+_V2 = "lol-event-labels/2"
 _LEGACY = "lol-event-labels/1"
 _BASE_FIELDS = {"format", "locale", "champions", "spells", "attack_tails", "spell_tails", "terms"}
 _FIELDS = _BASE_FIELDS | {
@@ -107,6 +108,7 @@ _TERMS = (
 )
 _ALIAS = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 _SPELL_ID = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*")
+_COMPONENT_KEY = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 _TAIL = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)?")
 _ATTACK = re.compile(r"([A-Za-z]+)([1-9][0-9]*)?")
 _SKIN = re.compile(r"Skin[0-9]+")
@@ -201,6 +203,7 @@ class _Match(NamedTuple):
     slot: str = ""
     variant: str = ""
     component: str = ""
+    component_label: str = ""
     phase: str = ""
     side: str | None = None
     condition: str | None = None
@@ -364,6 +367,91 @@ def _components(value: object, spells: Mapping[str, Mapping[str, str | None]]) -
     return tuple(result)
 
 
+def _spell(
+    slot: str | None,
+    skin: str,
+    tail: _Tail,
+    target: _Target | None = None,
+    component: str = "",
+    variant: str = "",
+) -> _Match:
+    """攻击组件的施放阶段称为出手，保留技能本身的槽位。"""
+    if slot is None:
+        raise _Conflict
+    phase = "attack_cast" if component in _ATTACK_COMPONENTS and tail.phase == "cast" else tail.phase
+    return _Match(
+        "spell",
+        skin,
+        slot=slot,
+        variant=variant,
+        component=component,
+        phase=phase,
+        phase_variant=tail.phase_variant,
+        side=tail.side,
+        condition=tail.condition,
+        target=target,
+        dimension=tail.dimension,
+    )
+
+
+def _component_forms(
+    stem: str, row: dict[str, object], slots: Mapping[str, str | None], phases: Mapping[str, _Tail]
+) -> Iterator[tuple[str, _Match | None]]:
+    """展开有限的拼写。组件编号与循环、引爆等阶段编号分别来自原词和尾部。"""
+    if not _SPELL_ID.fullmatch(stem) or row.keys() - {"slot", "key", "label", "tails", "variants"}:
+        raise ValueError("专属组件拼写或字段无效")
+    slot = _choice(row.get("slot"), {"P", "Q", "W", "E", "R"}, "专属组件槽位")
+    key = _label(row.get("key"))
+    label = _label(row.get("label"))
+    if (
+        slot not in slots.values()
+        or (len(stem) == 1 and stem != slot)
+        or not _COMPONENT_KEY.fullmatch(key)
+        or key in _COMPONENTS
+    ):
+        raise ValueError("专属组件的英雄槽位或标识无效")
+    variants = _choices(row.get("variants", [""]), _NUMBERS | {""}, "组件编号")
+    tails = _choices(row.get("tails"), set(phases) | {"0" + n for n in _NUMBERS}, "组件尾部")
+    for token in tails:
+        if token in phases:
+            match = _spell(slot, "", phases[token], component=key)
+        elif variants == {""}:
+            # P_Drone_01 的末段是带前导零的组件变体，没有单独的阶段。
+            match = _Match("spell", "", slot=slot, variant=token, component=key)
+        else:
+            raise ValueError("专属组件同时声明了两种编号")
+        for variant in variants:
+            word = stem + variant
+            cue = f"{word}_{token}"
+            if word in slots and slots[word] != slot:
+                # 即使末段是资源编号，完整 ID 的反证仍有效。封锁本条以免通用判断重新命中。
+                yield cue, None
+            else:
+                yield cue, match._replace(variant=variant or match.variant, component_label=label)
+
+
+def _spell_components(
+    value: object,
+    spells: Mapping[str, Mapping[str, str | None]],
+    phases: Mapping[str, _Tail],
+) -> Mapping[tuple[str, bool, str], _Match | None]:
+    """按英雄、前缀和完整动作段索引，歧义只封锁有冲突的拼写。"""
+    result: dict[tuple[str, bool, str], _Match | None] = {}
+    for prefix, actors in _table(value, "spell_components").items():
+        vo = _choice(prefix, {"sfx", "vo"}, "事件前缀") == "vo"
+        for actor, rows in _aliases(actors, "专属组件").items():
+            alias = actor.lower()
+            slots = spells.get(alias)
+            if slots is None:
+                raise ValueError("专属组件缺少对应英雄")
+            for stem, raw in _table(rows, "专属组件").items():
+                for cue, match in _component_forms(stem, _table(raw, "专属组件"), slots, phases):
+                    key = alias, vo, cue
+                    if result.setdefault(key, match) != match:
+                        result[key] = None
+    return MappingProxyType(result)
+
+
 def _voices(value: object) -> Mapping[str, _Match]:
     """检查无需对象的语音整词以及动作和条件的搭配。"""
     result = {}
@@ -455,11 +543,10 @@ class EventPlugin:
         except RecursionError as exc:
             raise ValueError("数据包嵌套过深") from exc
         legacy = doc.get("format") == _LEGACY
-        if (
-            doc.keys() != (_BASE_FIELDS if legacy else _FIELDS)
-            or doc["format"] not in (_LEGACY, FORMAT)
-            or doc["locale"] != "zh_CN"
-        ):
+        fields = _BASE_FIELDS if legacy else _FIELDS
+        if doc.get("format") == FORMAT:
+            fields = fields | {"spell_components"}
+        if doc.keys() != fields or doc["format"] not in (_LEGACY, _V2, FORMAT) or doc["locale"] != "zh_CN":
             raise ValueError("数据包格式、语种或字段不匹配")
         terms = _table(doc["terms"], "terms")
         if terms.keys() != (_BASE_TERMS if legacy else _TERMS):
@@ -475,6 +562,7 @@ class EventPlugin:
         self._attacks = _tails(doc["attack_tails"], "attack", legacy=legacy)
         self._phases = _tails(doc["spell_tails"], "spell", legacy=legacy)
         self._components = _components(doc.get("components", {}), self._spells)
+        self._spell_components = _spell_components(doc.get("spell_components", {}), self._spells, self._phases)
         self._spell_variants = frozenset[str]() if legacy else _choices(doc["spell_variants"], _NUMBERS, "技能编号")
         self._partners, self._dialogue_cues = _dialogue_rules(
             doc.get("dialogue", {"partners": {}, "near": {}, "far": {}}), self._targets
@@ -535,12 +623,19 @@ class EventPlugin:
         if vo:
             stem, _, last = body.rpartition("_")
             if stem in ids and last in self._phases:
-                yield self._spell(ids[stem], "", self._phases[last])
+                yield _spell(ids[stem], "", self._phases[last])
 
         subject, sep, cue = body.partition("_")
         skin = subject[len(actor) :]
         if not sep or not cue or (skin and not _SKIN.fullmatch(skin)):
             return
+        # 专属读法不能抢先返回。整词、通用组件和禁用 ID 仍要参与冲突判定。
+        key = alias, vo, cue
+        if key in self._spell_components:
+            specific = self._spell_components[key]
+            if specific is None:
+                raise _Conflict
+            yield specific._replace(skin=skin)
         if vo and "_" not in cue:
             yield from self._voice(cue, skin)
             return
@@ -644,7 +739,7 @@ class EventPlugin:
     ) -> Iterator[_Match]:
         """整词、组件和变体各自要求完整 ID 证据，显式禁用优先于任何推断。"""
         if word in ids:
-            yield self._spell(ids[word], skin, tail, target)
+            yield _spell(ids[word], skin, tail, target)
         base = word.rstrip("0123456789")
         variant = word[len(base) :]
         if not base or variant.startswith("0"):
@@ -652,7 +747,7 @@ class EventPlugin:
         if variant in self._spell_variants and base[:-1].lower() == alias and base[-1] in "QWER" and base in ids:
             if ids[base] != base[-1]:
                 raise _Conflict
-            yield self._spell(ids[base], skin, tail, target)._replace(spell_variant=variant)
+            yield _spell(ids[base], skin, tail, target)._replace(spell_variant=variant)
         for rule in self._components:
             if not base.endswith(rule.suffix) or tail.phase not in rule.phases:
                 continue
@@ -662,34 +757,7 @@ class EventPlugin:
             if rule.actor and (rule.actor != alias or rule.spell != stem):
                 continue
             if stem in ids:
-                yield self._spell(ids[stem], skin, tail, target, rule.key, variant)
-
-    @staticmethod
-    def _spell(
-        slot: str | None,
-        skin: str,
-        tail: _Tail,
-        target: _Target | None = None,
-        component: str = "",
-        variant: str = "",
-    ) -> _Match:
-        """技能附带攻击时，出手属于攻击组件，槽位仍由完整技能 ID 给出。"""
-        if slot is None:
-            raise _Conflict
-        phase = "attack_cast" if component in _ATTACK_COMPONENTS and tail.phase == "cast" else tail.phase
-        return _Match(
-            "spell",
-            skin,
-            slot=slot,
-            variant=variant,
-            component=component,
-            phase=phase,
-            phase_variant=tail.phase_variant,
-            side=tail.side,
-            condition=tail.condition,
-            target=target,
-            dimension=tail.dimension,
-        )
+                yield _spell(ids[stem], skin, tail, target, rule.key, variant)
 
     def _render(self, name: str, actor: str, match: _Match) -> Description:
         """由确认的角色生成一条新描述，同一条件或阶段只展示一次。"""
@@ -710,7 +778,7 @@ class EventPlugin:
             parts[0] += match.spell_variant
         if match.component:
             result["component"] = match.component
-            parts.append(terms[match.component] + match.variant)
+            parts.append((match.component_label or terms[match.component]) + match.variant)
         if match.segment:
             result["segment"] = match.segment
             parts.append(terms[match.segment])
