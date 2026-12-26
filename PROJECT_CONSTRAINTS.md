@@ -21,7 +21,7 @@
 
 ## 技术栈与版本边界
 
-- 核心发行包为 `lol-audio-event-semantics` 和 `lol-audio-event-semantics-web`。标准 CPython 3.10+，预编译目标为 Windows x64、Linux manylinux2014 x86_64 和 aarch64。保留源码包供 macOS 等环境本地构建。构建平台和试装版本见[工作流矩阵](.github/workflows/python-release.yml)。Web 依赖和打包使用 Aube 2.13.0。
+- 核心发行包为 `lol-audio-event-semantics` 和 `lol-audio-event-semantics-web`。Python 包支持标准 CPython 3.10+，预编译目标为 Windows x64、Linux manylinux2014 x86_64 和 aarch64、macOS Apple Silicon。另保留源码包供本地构建。构建平台和试装版本见[工作流矩阵](.github/workflows/python-release.yml)与 [macOS ARM64 工作流](.github/workflows/macos-arm.yml)。Web 依赖和打包使用 Aube 2.13.0。
 - 基础大类可随研究扩充。分类变动须能说明旧结果、依据和兼容影响。两端共同约束体积与性能，保留同一批次、同等字段的耗时及传输大小对照。增强逻辑、累计语料和外部查询不进热路径。
 - V1 只供历史追溯。旧工程能否运行不影响内核、增强和来源工具交付。
 - 增强和来源工具支持 Python 3.12 及以上。全新采集环境按 `knowledge/.python-version` 使用 3.13，避免下载依赖在 3.14 下的构建问题。

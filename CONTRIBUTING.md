@@ -40,16 +40,13 @@
 
 ## V1 历史维护参考
 
-以下命令仅用于历史复核。先[取回固定快照](docs/V1_INVENTORY.md#取回旧工程)，按照快照中的 `v1/README.md` 准备目录，从该快照的 `v1/` 运行。双包交付无须执行旧刷新。
+以下规则、路径与命令只适用于[固定快照](docs/V1_INVENTORY.md#取回旧工程)中的 V1。复核[旧更新流程](docs/UPDATE_WORKFLOW.md)时，按快照中的 `v1/README.md` 准备目录和环境，从该快照的 `v1/` 运行。双包交付无须执行旧刷新。
 
-背景知识（流水线怎么运转、新版本怎么被消化）见
-[docs/UPDATE_WORKFLOW.md](docs/UPDATE_WORKFLOW.md)。
+### V1 规则与样本
 
-## 你可以扩充什么（按常见程度排序）
+#### 1. 展示词表 `rules/display_labels.yaml`
 
-### 1. 展示词表 `rules/display_labels.yaml`
-
-所有中文展示词条的单一来源，按分节组织：
+旧生成器从词表读取阶段、动作和播报等展示词。下表列出部分分节。
 
 | 分节 | 内容 | 例子 |
 |---|---|---|
@@ -58,28 +55,23 @@
 | `counterpart` | 交互对象官方译名（地区/野怪/皮肤系列…） | `Zaun: 祖安`、`Elderwood: 永恒之森` |
 | `announcer.event / team / subject / mode` | 播报事件词干/队伍/主体/语音包 | `PentaKill: 五杀`、`HeroEnemyTeam: 敌方英雄` |
 | `shop.action / subject` | 商店老板动作词与对象（装备名/条件） | `SpiritVisage: 振奋盔甲` |
-| `maps` | 地图 id → 中文名 | `12: 嚎哭深渊` |
+| `maps` | 地图 ID 对应的中文名 | `12: 随机地图` |
 
-**门禁设计：表外词条不会出错误文案，只会回落 legacy 展示。** 所以补词条
-的收益是覆盖率，风险是译名错误——因此有硬性核验要求（见下）。
+地图 12 包含多张轮换地图。「嚎哭深渊」对应 `counterpart` 中的 `Howling Abyss`。缺词时按各字段的回退规则展示。
 
-### 2. 英雄规则分片 `rules/contextual/champions/<英雄>.yaml`
+#### 2. 英雄规则分片 `rules/contextual/champions/<英雄>.yaml`
 
-当某英雄的事件名用了非标准 token（技能内部代号、缩写、彩蛋名），需要
-一个分片告诉拆解层它的语义。参考现有 120+ 分片的写法（如 `Ashe.yaml`
-的 `VolleyRank2`＝W 技能等级语音）。
+快照中的 135 个分片记录技能内部代号、缩写和特殊称呼。例如 `Ashe.yaml` 把 `VolleyRank` 归到 W 技能。样例 `Play_sfx_AsheSkin08_VolleyRank2_OnCast` 中的 `2` 表示技能等级。
 
-### 3. 俗名兜底 `overrides/champion_nicknames.yaml`
+#### 3. 俗名兜底 `overrides/champion_nicknames.yaml`
 
-官方三数据源都没有的社区俗称（如 Irelia=刀妹）放这里，纯数据可扩展。
+该文件单独记录官方来源未收录的社区俗称，例如 Irelia 的「刀妹」。
 
-### 4. 代表样例 `tests/fixtures/normalized_translation_cases.json`
+#### 4. 代表样例 `tests/fixtures/normalized_translation_cases.json`
 
-每条样例锁定一个事件名应产出的 frame 结构（`expected_frame_type` 与
-`required_roles`）；`zh_cn_*` 与 `notes` 字段记录当时核验过的文案与依据，
-仅作文档参考，测试不逐字回归文案——修订词条不会挂测试。
+对支持的 frame，样例测试按 `expected_frame_type` 和 `required_roles` 核对结构。`zh_cn_*` 与 `notes` 记录当时核验的文案和依据。部分渲染结果另有逐字断言。
 
-## 核验要求（硬性）
+### V1 规则核验
 
 **每个中文词条必须有一手来源，禁止凭记忆或社区惯称直填。** 来源优先级：
 
@@ -89,16 +81,16 @@
    皮肤名；已删除的老装备可回溯历史版本（如 `8.24.1`、`7.24.2`）；
 3. 官方公告/官网——上面两者覆盖不到时。
 
-社区惯称与官方词不一致的真实案例（都已进词表注释，供警惕）：
+以下用词可在快照的展示词表和英雄参考数据中查到。
 Godlike=接近神（非「超神」）、Rampage=接近暴走（非「暴走」）、
 Brawl=神木之门（非「乱斗」）、Rakan=洛（非「拉坎」）、
 Anima Squad=幻灵战队。
 
-**语义没证实的词不要猜。** 表外回落是安全的，错词条是有害的。仓库里
-有一批刻意留白的例子（Shopkeeper 的 `CountSeven`、播报 `Shutdown` 三态
-的主体方向），都在等更硬的证据。
+当时缺少证据的含义保留为空，例如商店老板的 `CountSeven` 和播报 `Shutdown` 的终结者与被终结者方向。
 
-## 提交 PR 前的验证
+### V1 完整刷新示例
+
+完整刷新成功后会输出候选的 `run_id`，不会自动更新批准指针。刷新失败时保留失败记录，跳过本轮候选查询。
 
 ```powershell
 # 1. 默认静态与类型门禁
@@ -109,21 +101,22 @@ uv run mypy
 uv run python scripts/run_full_refresh.py `
   --raw-root raw\events --reference-root ../knowledge/reference `
   --runs-root dist\runs --baseline data\quality-baseline.json
+if ($LASTEXITCODE -ne 0) { throw '完整刷新失败，未生成本轮候选' }
 
 # 3. 全量测试
 uv run python -m pytest
 
-# 4. 抽查你影响到的事件
-uv run lookup-normalized-event --event <事件名> --mode main
+# 4. 指定本轮候选。省略 --normalized-root 会改查本机已批准的数据集
+$runId = Read-Host '输入本次完整刷新输出的 run_id'
+uv run lookup-normalized-event --normalized-root "dist/runs/completed/$runId/normalized" `
+  --event Play_sfx_AsheSkin08_VolleyRank2_OnCast --mode main
 ```
 
 复核历史生成链时，按原版要求检查静态分析、类型检查和 pytest 结果，确认校验无错误、质量棘轮未退化，并抽查文案是否自然、无歧义。
-只改历史文档或不影响生成数据的工具配置时，可按快照内 `PROJECT_STANDARD.md` 的分层门禁省略完整刷新并说明原因。
 
-## 什么不建议在 PR 里改
+### V1 历史变更范围
 
-- **拆解/翻译层代码**（`src/lol_event_semantics/`）——除非你在实现新的
-  frame 类型并且先开 issue 讨论过设计；
-- **`raw/events/`**——原始语料是不可变源数据，由更新流水线维护；
-- **`data/quality-baseline.json`**——基线由维护者在指标改善后收紧；
-- 绕过词表门禁往文案里塞英文 fallback——这是设计上明确禁止的。
+- 拆解和翻译代码位于 `src/lol_event_semantics/`。当时新增 frame 类型前先在 issue 讨论设计。
+- `raw/events/` 由旧更新流程维护，原始事件名保持不变。
+- `data/quality-baseline.json` 由维护者在指标改善后收紧。
+- 旧渲染规则禁止绕过词表，在文案里直接填入英文兜底词。

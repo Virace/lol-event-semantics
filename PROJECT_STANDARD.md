@@ -2,9 +2,9 @@
 
 ## 1. 适用范围与权威来源
 
-本规范适用于仓库根目录及全部项目代码、脚本、测试、规则、参考数据和文档。每轮项目变更必须先读取 `AGENTS.md` 与本文件；局部目录存在更具体规则时，局部规则优先。
+按改动所属工程查阅相应说明。
 
-规则优先级依次为：用户当前明确要求、适用的 `AGENTS.md`、本规范及其路由的产品/约束/设计文件、仓库中的真实代码与可执行命令。`PRODUCT.md` 定义产品目标，`PROJECT_CONSTRAINTS.md` 定义硬边界，`PROJECT_DESIGN.md` 定义当前模块与数据流。README、`REPOSITORY.md`、`CONTRIBUTING.md` 和各目录 README 负责面向使用者或维护者的操作说明，必须与真实布局保持一致。
+`PRODUCT.md` 定义产品目标，`PROJECT_CONSTRAINTS.md` 定义边界，`PROJECT_DESIGN.md` 描述模块与数据流。
 
 [项目定位](docs/PROJECT_DIRECTION.md)规定内核独立发版、增强数据独立修订。[模块迁移](docs/MIGRATION.md)后按受影响的工程执行门禁。内核和独立插件各自交付。[现场采集](docs/COLLECTION.md)与[参考更新](docs/REFERENCE.md)使用独立来源工具。旧模板、完整刷新、历史审核与消费包命令只指[固定快照](docs/V1_INVENTORY.md#取回旧工程)中的 V1，历史复核不影响当前交付。
 
@@ -26,6 +26,8 @@ Python 交付使用 PyO3、maturin 和 cp310-abi3。Web 通过 Aube 2.13.0 锁�
 核对目标发布作业、公开版本和归档。Web 检查 `latest`、来源证明与 tgz，Python 检查矩阵中每个目标的 wheel 和源码包。逐个比对公开下载与工作流归档，再从对应注册表[独立试装](core/README.md#安装后复核)。重试前先回读注册表，避免重复上传。
 
 规则和绑定变化须保持两端高吞吐与小体积。在同一份真实声明上检查 Python 与 Web 单条、批量耗时和 WASM、JS 实际传输字节。报告明确样本、版本、压缩算法、波动和取舍。扩展大类时将共享语料中的跨版本证据、反例和旧标签对照放在维护侧，保留独立分类能力。
+
+按 [文档改动与优化](AGENTS.md#文档改动与优化)复核每项判断保护的结果。区分分类槽位与检索标记、对象候选与宿主确认。归档逐字段相等只证明相应输入的等价性。按[迁移清单](docs/MIGRATION.md)演进分类时，列出同一输入的旧结果、拟改结果、反例、宿主影响与决定依据。保留原对照与失败记录，不直接刷新预期。Node 热调用、本地压缩大小和真实浏览器传输、首次加载分别记录。
 
 协议样例固定在 core/tests/fixtures。迁移结果要对照最新 LAU，保留完整原名、重数、独立标记及空值。分别核对主动排除和普通未命中、候选和宿主确认结果。轻量检索逐条对照完整 marker。各包号分别与安装元数据一致。共享内核版本取自 `core/Cargo.toml`，Rust 包号变动时同步 `core/Cargo.lock`。联合对照要求两端使用同一内核版本和协议号。旧入口切换另按[基线](docs/LAU_BASELINE.md)验收。修改 Rust 和 TypeScript 后同步核对两端公开类型及[接入文档](core/README.md)。双包遵循 AGPL-3.0-only。根目录 LICENSE、NOTICE 变更时同步 core/python 和 core/web 下的副本。安装复核比对许可元数据、正文及 Python 第三方声明。
 
@@ -62,14 +64,13 @@ uv run python -m pytest tests/ -q
 Pop-Location
 ```
 
-`ruff format` 必须在命令尾传入本次修改的 Python 文件路径；未经单独授权，不运行无路径的全仓库格式化。提交或交付前在本地执行锁定依赖同步、Ruff、mypy 和 pytest。旧采集和部署模板只保存在[历史快照](docs/V1_INVENTORY.md#取回旧工程)的 `v1/.github/` 中。历史完整刷新会写入快照下的 `dist/`，只在复核旧规则、参考数据、normalized contract 或发布产物时运行。
+按涉及的工程运行检查。格式化限本次修改的 Python 文件。仅在复核 V1 生成链时使用旧工程的刷新命令。
 
 ## 3. 代码组织
 
 - `core/src` 为唯一通用分类实现。core/python 和 core/web 共享它，接口只接收原始声明和可信范围，不依赖其余模块。
 - `enhancement/` 的 src/lol_event_enhancement 提供插件构建、读取与复核。scripts 保留薄入口，data 存选词。
 - `knowledge/` 管理 raw、rules、overrides、reference 实体目录。保持内部路径和来源证据。
-
 - `knowledge/src/lol_event_sources/` 负责采集、增量复核、参考导入和游戏内查词。`knowledge/scripts/` 提供命令行入口。整目录替换必须使用真实路径。
 - `dist/` 存放安装包、插件修订、各轮候选、来源证据和报告。累计源不随构建更新。
 
@@ -81,9 +82,8 @@ Pop-Location
 
 - Python 标识符遵循 PEP 8：模块、函数与变量使用 `snake_case`，类使用 `CapWords`，常量使用 `UPPER_CASE`。
 - 保留项目既有领域词：raw、reference、decomposition、normalized、frame、locale、WAD、RST；对外字段名和已发布 contract 不因纯风格偏好改名。
-- 新增或修改的函数必须有以中文为主的 Google-style docstring，并符合 PEP 257 的结构；短小函数可以只有一句摘要，有参数、返回值、异常或重要副作用时写相应章节。
 - 注释解释不可从代码直接看出的意图、不变量、来源优先级、兼容约束或 workaround；不逐行复述实现、不记录修改过程、不保留失效注释。
-- `raw_event_name`、translation schema 字段和 normalized 路径属于消费者可见契约，命名变化必须先明确兼容方案并同步文档与测试。
+- 保留事件原名和已发布字段的含义。复核 V1 中间数据时按原消费合同解释字段。
 - 面向使用者的状态标签和日常说明使用 `docs/TERMINOLOGY.md` 中的中文术语；支持级别、中文生成、模式审阅和整个数据集批准分别表达。程序枚举、事件原名与审计标识保持兼容，不直接作为界面状态标签。
 
 ## 5. 错误与日志
@@ -95,7 +95,7 @@ Pop-Location
 
 ## 6. 变更门禁
 
-修改过程中实时纠正本轮新增或直接涉及的命名、模块路径、脚本/共享逻辑边界和失效文档。除纯文档变化外，至少执行 Ruff、mypy 和受影响测试；依赖或环境配置变化时验证锁文件同步与实际安装；仅维护 V1 生成链时按历史要求追加完整刷新与代表事件人工抽查。现有脚本和独立插件不要求构建 wheel/sdist。内核绑定按对应发行产物验证安装、独立调用和跨端结果。最终交付必须报告已运行命令、未运行门禁、遗留风险和工作树状态。
+用真实事件验证已发布内核的分类。涉及双绑定时用同一输入对照结果。安装或依赖改动验证实际安装。增强层只验本次影响的解析和调用。
 
 ### 测试策略
 
@@ -115,15 +115,9 @@ Pop-Location
 | 完整流水线顺序、短路、隔离 run 或 promotion 失效 | 步骤顺序正确，失败固化且旧 pointer 不变，completed/pointer 身份可复核 | 编排与文件系统状态机测试；发布前完整刷新 | pytest 注入 runner；Windows/Linux 临时目录；完整刷新使用仓库数据 | `tests/test_run_full_refresh.py`、`tests/test_dataset_runs.py`、`scripts/run_full_refresh.py` | 修改编排/promotion 时；发布前 |
 | 外部 CDN、manifest 或第三方数据语义变化 | 真实响应仍满足版本、长度、格式和来源约束 | 默认测试 mock 边界；必要时定向在线验收 | 网络、第三方服务或本地游戏安装 | 对应 source 测试与下载脚本 | 适配器修改时；发布前按需 |
 
-明确 Bug、解析规则、状态转换和输出 contract 优先先写失败测试。第三方接口探索或未知游戏数据先记录可复现输入与验收场景，边界稳定后再固化自动化测试。纯文案、注释、格式、私有重命名和不改变语义的文件移动不新增源码字面量测试，使用目标 diff、静态检查和已有回归证明。
-
 人工验收覆盖自动化无法真实证明的本地游戏安装路径、真实 GAME/LCU manifest 与 CDN 可用性、生成 review site 的视觉和交互、以及中文文案是否符合游戏内语境。默认测试不得依赖在线服务或大型游戏资产。
 
-命令分层：
-
-- 定向检查：受影响测试文件，加上 Ruff 与当前 mypy 门禁。
-- 默认交付门禁：`uv run ruff check src scripts tests`、`uv run mypy`、`uv run python -m pytest tests/ -q`。
-- 发布数据门禁：默认交付门禁、`uv run python scripts/run_full_refresh.py`、代表事件查询与必要的人工审阅。
+复现上述 V1 历史数据时，可用 `uv run python scripts/run_full_refresh.py` 和代表事件查询核对结果。
 
 历史快照的 mypy 只覆盖当时已完整注解的稳定模块，复查时使用该版本的类型检查和测试范围。
 

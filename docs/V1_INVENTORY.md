@@ -98,7 +98,9 @@ $reviews.decisions | Where-Object decision_id -CEQ $row.review_decision_id
 
 ## 处理旧工作区
 
-Git 移除跟踪文件后，本机仍可能有环境、缓存和链接。分别用 `git ls-tree -r --name-only HEAD -- v1` 和 `git ls-files -- v1` 核对当前提交和索引，移除后两者均应无输出。复核历史时另用上面的快照，避免在当前工作区重建旧目录。
+2026-12-27 在维护者工作区复核，根目录的 `.venv`、整个 `v1/`（含旧环境和五个联接）、已识别的 V1 缓存和本轮迁移临时目录均已清除。当前终端已找不到 `lookup-normalized-event`。来源工具和增强仍能在各自的环境中独立加载，四棵源目录的内容未变。
+
+其他工作区拉取移除提交后，仍可能留有本机环境、缓存和链接。分别用 `git ls-tree -r --name-only HEAD -- v1` 和 `git ls-files -- v1` 核对当前提交和索引，移除后两者均应无输出。复核历史时另用上面的快照，避免在当前工作区重建旧目录。
 
 - 早期根目录的 `.venv` 和 `v1/.venv` 可能都注册过 `lookup-normalized-event`，对应的是旧包 `lol_event_semantics`。若旧环境仍在激活，退出该环境或重新打开终端。当前维护命令分别使用 `uv run --project knowledge` 和 `uv run --project enhancement`，保留这两个工程的环境。
 - 旧 `prepare.py` 创建的五个链接中，四个指向 `knowledge/` 下的真实源目录，另一个指向根 `dist/`。先核对链接本身和目标，只解除联接。禁止沿链接递归清理。旧目录中若有额外文件，先核实并另存。
