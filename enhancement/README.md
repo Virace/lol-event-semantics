@@ -19,3 +19,7 @@ uv run --python 3.15 enhancement/scripts/report_event_plugin.py dist/plugin-repo
 ```
 
 默认生成 `dist/plugin-reports/current/summary.json` 和同名 CSV。也可以用 `--data` 指定测试包，用 `--output-dir` 另存结果。[输入列与比较方法](../docs/EVENT_PLUGIN.md#验证一次更新)说明了如何保留基准明细。
+
+## 复核新一版语料
+
+用 [review_corpus.py](scripts/review_corpus.py) 保留原始声明和未关联媒体的行，按英雄累计原名。提供上一轮目录可查新增、未再见及重数变化的声明。再传入待测包即可核对仍未解释的整名结构。命令和两份归档的对照数字见[语料复核](../docs/CORPUS.md)。

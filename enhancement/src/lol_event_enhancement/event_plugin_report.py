@@ -6,17 +6,14 @@ import csv
 import hashlib
 import json
 from collections import Counter, defaultdict
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from .declarations import Key, Row, read_rows
 from .event_plugin import Description, EventPlugin
 
-_DECLARATION = ("内部名", "原始分类", "事件原名", "事件哈希")
-_GROUP = ("内部名", "原始分类", "声明皮肤序号", "媒体类型", "基础分类", "基础说明", "已有对象")
-_REQUIRED = {*_DECLARATION, *_GROUP, "关联位置数"}
 _DETAIL = (
     "插件中文",
     "动作",
@@ -63,25 +60,6 @@ _COLUMNS = (
     "关联位置数",
     "声明皮肤序号",
 )
-Key = tuple[str, ...]
-Row = dict[str, str]
-
-
-def _rows(path: Path) -> Iterator[tuple[Key, Key, Row]]:
-    """按原顺序逐行读取，空列、重复列和截断行不能悄悄改变比较口径。"""
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream, strict=True)
-        fields = reader.fieldnames or []
-        if len(fields) != len(set(fields)) or not _REQUIRED.issubset(fields):
-            raise ValueError(f"{path.name} 缺少必要列或列名重复，请检查常规英雄明细表头")
-        for row in reader:
-            if None in row or None in row.values() or not all(row[k] for k in _DECLARATION):
-                raise ValueError(f"{path.name} 第 {reader.line_num} 行的声明或列数不完整")
-            if not row["关联位置数"].isascii() or not row["关联位置数"].isdigit():
-                raise ValueError(f"{path.name} 第 {reader.line_num} 行的关联位置数无效")
-            key = tuple(row[k] for k in _DECLARATION)
-            group = tuple(row[k] for k in _GROUP) if int(row["关联位置数"]) else ()
-            yield key, group, row
 
 
 def _detail(result: Description | None) -> Row:
@@ -174,7 +152,7 @@ class _Batch:
 def _scan(path: Path, plugin: EventPlugin) -> _Batch:
     """实测每一行，分开保存声明身份、位置关联和前后标题的重数。"""
     batch = _Batch(path, hashlib.sha256(path.read_bytes()).hexdigest())
-    for key, group, row in _rows(path):
+    for key, group, row in read_rows(path):
         actor, _, name, _ = key
         result = plugin.describe({"raw_event_name": name, "scope": {"kind": "champion", "alias": actor}})
         if result and (result["raw_event_name"] != name or result["actor"] != actor):
@@ -218,7 +196,7 @@ def _write_rows(path: Path, batch: _Batch, shared: set[Key] | None) -> dict[str,
     with path.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=_COLUMNS)
         writer.writeheader()
-        for key, group, source in _rows(batch.path):
+        for key, group, source in read_rows(batch.path):
             result = batch.results[key]
             detail = _detail(result)
             prior = source.get("插件中文", "")
