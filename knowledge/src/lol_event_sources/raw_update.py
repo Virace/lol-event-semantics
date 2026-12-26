@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from .collection import SCHEMA_VERSION, completed_manifest, completed_run_is_valid, digest_json, read_object, write_json
+from .corpus_comparison import Collected, compare_corpus
 from .raw_events import is_excluded_event_name
 from .reference_source import main_version
 
@@ -102,14 +103,15 @@ def _base(root: Path) -> dict[str, bytes]:
     return files
 
 
-def review_raw(run: Path, base: Path, output: Path) -> dict[str, Any]:
+def review_raw(run: Path, base: Path, output: Path, *, corpus: Path | None = None) -> dict[str, Any]:
     """在新目录写出累计候选、逐实体增量和来源，被本轮漏掉的旧名称仍全部保留。"""
     run, base = run.resolve(), base.resolve()
     if output.exists() or output.is_symlink():
         raise ValueError("输出目录已存在，请为本次复核指定新目录")
     output = output.resolve()
-    if any(output.is_relative_to(path) for path in (run, base, Path(__file__).resolve().parents[2])):
-        raise ValueError("候选目录不能位于采集轮次、累计输入或 knowledge 内")
+    inputs = (run, base, corpus, Path(__file__).resolve().parents[2])
+    if any(output.is_relative_to(path.resolve()) for path in inputs if path is not None):
+        raise ValueError("候选目录不能位于采集轮次、累计输入、归档语料或 knowledge 内")
     plan, report = _completed(run)
     files = _base(base)
     original = {key: hashlib.sha256(data).hexdigest() for key, data in files.items()}
@@ -122,6 +124,7 @@ def review_raw(run: Path, base: Path, output: Path) -> dict[str, Any]:
         if key in requested:
             cached[key] = names
     changes = {}
+    collected: Collected = {}
     added = 0
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as temporary:
@@ -134,6 +137,11 @@ def review_raw(run: Path, base: Path, output: Path) -> dict[str, Any]:
             old = files.get(key, b"")
             current = cached.get(key, set())
             incoming = _names(data, key)
+            if corpus and target["group"] == "champions" and target.get("related_prime_id") is None:
+                alias = target["alias"]
+                if alias in collected:
+                    raise ValueError(f"采集内部名对应多个 ID：{alias}")
+                collected[alias] = target["entity"], incoming
             additions = sorted(incoming - current)
             changes[key] = {
                 "alias": target["alias"],
@@ -157,7 +165,7 @@ def review_raw(run: Path, base: Path, output: Path) -> dict[str, Any]:
         source = read_object(run / "source-manifest.json")
         if source != completed_manifest(plan["source"], run.name, report["raw_files"]):
             raise ValueError("复核期间采集来源已变化")
-        summary = {
+        summary: dict[str, Any] = {
             "schema_version": 1,
             "run_id": run.name,
             "source": source,
@@ -170,6 +178,8 @@ def review_raw(run: Path, base: Path, output: Path) -> dict[str, Any]:
             "entities": changes,
             "files": {key: hashlib.sha256(data).hexdigest() for key, data in files.items()},
         }
+        if corpus is not None:
+            summary["comparison"] = compare_corpus(corpus, collected, stage / "differences.csv")
         write_json(stage / "summary.json", summary)
         stage.rename(output)
     return summary
