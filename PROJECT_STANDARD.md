@@ -6,7 +6,7 @@
 
 规则优先级依次为：用户当前明确要求、适用的 `AGENTS.md`、本规范及其路由的产品/约束/设计文件、仓库中的真实代码与可执行命令。`PRODUCT.md` 定义产品目标，`PROJECT_CONSTRAINTS.md` 定义硬边界，`PROJECT_DESIGN.md` 定义当前模块与数据流。README、`REPOSITORY.md`、`CONTRIBUTING.md` 和各目录 README 负责面向使用者或维护者的操作说明，必须与真实布局保持一致。
 
-[项目定位](docs/PROJECT_DIRECTION.md)规定内核独立发版、增强数据独立修订。[模块迁移](docs/MIGRATION.md)后按受影响的工程执行门禁。内核和独立插件各自交付。V1 正在退出，历史复核不影响两者交付。采集、完整刷新、审核与消费包命令只针对 V1。
+[项目定位](docs/PROJECT_DIRECTION.md)规定内核独立发版、增强数据独立修订。[模块迁移](docs/MIGRATION.md)后按受影响的工程执行门禁。内核和独立插件各自交付。[现场采集](docs/COLLECTION.md)与[参考更新](docs/REFERENCE.md)使用独立来源工具。旧模板、完整刷新、历史审核与消费包命令只指[固定快照](docs/V1_INVENTORY.md#取回旧工程)中的 V1，历史复核不影响当前交付。
 
 ## 2. 技术栈与真实命令
 
@@ -31,18 +31,15 @@ Python 交付使用 PyO3、maturin 和 cp310-abi3。Web 通过 Aube 2.13.0 锁�
 
 ### Python 维护工程
 
-- 运行时：Python 3.12 及以上。V1 新安装按 `v1/.python-version` 使用 3.13。插件可以单独使用 Python 3.15，`enhancement/scripts/build_event_plugin.py` 只声明单独构建必需的 YAML 依赖。独立读取器只用标准库。
-- V1 云端全新环境及已停用的 Actions 模板固定使用 Python 3.13；当前 `league-tools` 传递依赖在 3.14
-  的无缓存构建环境中不可安装，代码仍以 3.12 为最低语法边界。
-- 项目与环境管理：v1 与 enhancement 各自使用 uv 和本目录的 uv.lock。
-- 现有 Python 脚本工程采用 `src/` 布局。Hatchling 仅用于让 uv 安装项目代码和 console script，这套工具不把 wheel/sdist 作为交付物。
-- 主要依赖：league-tools 1.2.0 及以上、msgpack、ruamel.yaml；下载 GAME manifest 时通过 `download` 可选组启用 riotmanifest。
+- 增强和来源工具使用 Python 3.12 及以上，各有独立的 uv 工程和锁文件。来源工具默认用 3.13。下载 GAME 和 LCU 时启用 `download` 可选组。
+- `enhancement/scripts/build_event_plugin.py` 可用 Python 3.15 单独运行，只声明 YAML 依赖。独立读取器只用标准库。
+- 两个工程都采用 `src/` 布局。Hatchling 供 uv 安装来源工具，维护工具本身无需交付 wheel 或 sdist。
 - 开发工具：pytest、Ruff、mypy。
 
 可执行命令：
 
 ```powershell
-# 只生成插件，不安装 V1 项目
+# 独立生成插件
 uv run --python 3.15 enhancement/scripts/build_event_plugin.py
 
 # 本机有已核实的常规英雄归档时，对照一份或两份 CSV
@@ -56,37 +53,12 @@ uv run mypy
 uv run python -m pytest tests/ -q
 Pop-Location
 
-# 以下仅供历史复核，均从 v1 工程运行
-Push-Location v1
-uv run --no-project --python 3.13 prepare.py
-
-# 按锁文件安装默认开发环境
+# 独立来源工具。采集和参考更新的命令见 knowledge/README.md
+Push-Location knowledge
 uv sync --dev --locked
-
-# 需要下载 GAME manifest 时安装可选依赖
-uv sync --dev --extra download --locked
-
-# 当前 live raw 采集，只写独立轮次，不合并 raw/reference 或批准数据
-uv run python scripts/collect_raw_events.py --output-root dist/collection --champions all --maps all
-
-# 对本次实际修改的 Python 文件执行格式化或只读格式检查；FILE... 为实际路径
-uv run ruff format -- FILE...
-uv run ruff format --check -- FILE...
-
-# 全仓库致命语法与名称错误检查
 uv run ruff check src scripts tests
-
-# 对 pyproject.toml 中已纳入的稳定核心模块执行 strict 类型检查
 uv run mypy
-
-# 默认测试门禁
 uv run python -m pytest tests/ -q
-
-# 共享模块导入冒烟
-uv run python -c "import lol_event_semantics; print(lol_event_semantics.__version__)"
-
-# 发布数据前的本地完整生成、校验、指标与质量棘轮链
-uv run python scripts/run_full_refresh.py
 Pop-Location
 ```
 
@@ -98,20 +70,12 @@ Pop-Location
 - `enhancement/` 的 src/lol_event_enhancement 提供插件构建、读取与复核。scripts 保留薄入口，data 存选词。
 - `knowledge/` 管理 raw、rules、overrides、reference 实体目录。保持内部路径和来源证据。
 
-下列 V1 路径相对 [v1 工程根](v1/README.md)。本机映射保持原逻辑根，整目录替换必须传入真实路径。
+- `knowledge/src/lol_event_sources/` 负责采集、增量复核、参考导入和游戏内查词。`knowledge/scripts/` 提供命令行入口。整目录替换必须使用真实路径。
+- `dist/` 存放安装包、插件修订、各轮候选、来源证据和报告。累计源不随构建更新。
 
-- `src/lol_event_semantics/`：可复用共享模块。数据源适配、更新编排、语义拆解、规则加载、normalized 生成、校验和查询逻辑都应在这里形成可测试边界。
-- `scripts/`：下载、导入、拆解、构建、验证和维护入口。脚本负责解析参数和组合包能力，不复制共享业务逻辑。
-- `tests/`：pytest 收集的单元与文件系统集成测试；固定代表样例放在 `tests/fixtures/`。
-- `raw/events/`：按实体累积且不可删除旧项的原始事件名。
-- `rules/`、`overrides/`：人工维护的语义规则、词典和精确审阅决策。
-- `reference/`：累计精简参考合集，解释阶段只读取这里。
-- `data/`：小型 schema、样例与质量基线。
-- `dist/`：生成的下游数据、报告和中间产物，整体不入 Git。
+维护脚本调用各自的 `src/` 模块，共享模块不得反向导入脚本。只有稳定能力已由多个相关模块组成、需要公开边界或依赖隔离时才建立子模块目录，不为单个小文件或形式化分层创建目录。
 
-完整 normalized 是审计合同；`consumption.py` 在其下生成 web/software/lookup 消费合同，不能为减小网页体积删除审计证据。消费中文由正式 renderer 派生，主体上下文省略必须有结构化证据，字典编码与分片不得丢失原名、多候选、状态和源定位。消费合同与命令见 `CONSUMPTION.md`；修改此层须运行 `tests/test_consumption.py`、`tests/test_consumer_clients.py` 并对真实候选执行 `validate_consumption.py --normalized-root ...`。
-
-依赖方向为 `scripts -> src/lol_event_semantics`；共享模块不得反向导入脚本。源数据与规则经拆解层生成结构化记录，再由 normalized 层输出消费者 contract；校验和质量指标只读取生成结果，不成为源数据。只有稳定能力已由多个相关模块组成、需要公开边界或依赖隔离时才建立子模块目录，不为单个小文件或形式化分层创建目录。
+历史 normalized 的审计、派生消费包与验证命令见 [V1 消费合同](CONSUMPTION.md)。复核时保留完整原名、多个候选、状态与来源证据。
 
 ## 4. 命名与文档
 
@@ -125,7 +89,7 @@ Pop-Location
 ## 5. 错误与日志
 
 - 共享模块内对无效调用参数使用 `TypeError`，对内容、状态或外部数据不满足约束使用 `ValueError`；文件和网络边界保留可识别的原始异常链，不用空捕获掩盖失败。
-- CLI 成功返回 0；可预期失败返回非 0，并输出包含失败步骤或可执行修复方向的短消息。`run_full_refresh.py` 遇到阻断步骤失败必须短路，质量棘轮只有在显式允许时才可降级为告警。
+- CLI 成功返回 0；可预期失败返回非 0，并输出包含失败步骤或可执行修复方向的短消息。历史 V1 的 `run_full_refresh.py` 遇到阻断步骤失败必须短路，质量棘轮只有在显式允许时才可降级为告警。
 - 机器可读问题写入 JSON/JSONL 报告或稳定字段；终端消息服务人工定位，不把整段堆栈、内部对象或下载内容当作对外 contract。
 - 报告和日志不得记录凭证、令牌、私有 URL 查询参数、用户本地游戏绝对路径或大体积响应体。关联一次刷新使用运行目录和报告清单中的稳定 run 信息，不另造隐式全局状态。
 
@@ -137,9 +101,11 @@ Pop-Location
 
 插件变更运行 `uv run --project enhancement --locked python -m pytest enhancement/tests/test_event_plugin.py -q`、完整构建和[独立调用](docs/EVENT_PLUGIN.md#调用一次)。涉及语义时按[真实输入与降级场景](docs/EVENT_PLUGIN.md#验证一次更新)复核。分别检查整词与字母冲突、条件缺失、编号所指、同名多来源、旧结果变化和失去区分的记录。位置数为零的声明保留在明细，基础标题重复不计新增区分。保留未翻译项属于正常结果。仅命中数量增长不能证明含义正确，也不因累计总量变化重新审核所有规则。旧工程独有的规则与产物可按历史流程复核，不因共享语料或增强变化要求恢复 V1。
 
+[来源工具测试](knowledge/tests/)覆盖目录发现、原名保留、异常恢复与参考导入。涉及在线适配器时另做真实来源验收，记录 GAME、LCU 或参考版本与结果。离线测试不能证明未知版本兼容。[现场采集](docs/COLLECTION.md)只生成原名轮次和来源证据，复核与合并候选单独执行。
+
 ### V1 历史验收参考
 
-以下表格和路径相对 v1。测试优先防止三类高成本回归：原始事件名或来源数据被错误改写，语义拆解/翻译 contract 漂移，以及多文件更新或生成流程产生部分成功状态。
+以下表格和路径仅指[固定快照](docs/V1_INVENTORY.md#取回旧工程)中的 `v1/`。测试优先防止三类高成本回归：原始事件名或来源数据被错误改写，语义拆解/翻译 contract 漂移，以及多文件更新或生成流程产生部分成功状态。
 
 | 风险或稳定契约 | 可观察行为 | 验证方式与层级 | 环境或依赖 | 位置 | 执行时机 |
 | --- | --- | --- | --- | --- | --- |
@@ -159,17 +125,11 @@ Pop-Location
 - 默认交付门禁：`uv run ruff check src scripts tests`、`uv run mypy`、`uv run python -m pytest tests/ -q`。
 - 发布数据门禁：默认交付门禁、`uv run python scripts/run_full_refresh.py`、代表事件查询与必要的人工审阅。
 
-当前 mypy 只覆盖已完整注解的稳定核心模块；新增稳定模块应逐步加入，未纳入部分仍由运行时测试和 Ruff 守护。Ruff 暂不对历史代码执行全规则或全量格式门禁；扩大规则集必须先形成可审阅的独立清债变更。在线源和真实游戏安装链不在本地默认门禁中，涉及相应适配器时必须报告是否完成在线验收。
-
-live 采集入口以 `tests/test_collection.py`、`tests/test_collection_sources.py` 和
-`tests/test_collection_discovery.py` 维护来源、目录发现、原名与失败恢复边界；适配器变化时另做真实
-GAME/LCU 的定向在线验收，不能用离线 mock 宣称未知版本兼容。新云环境直接执行采集 CLI，
-使用 Python 3.13、`UV_PYTHON=3.13` 及 `uv sync --dev --extra download --locked`。
-采集 CLI 只生产 raw round 与证据，不复跑语义发布链；完整交付门禁仍在本地执行。
+历史快照的 mypy 只覆盖当时已完整注解的稳定模块，复查时使用该版本的类型检查和测试范围。
 
 ## 7. 项目例外
 
 - 项目采用累计 raw/reference 与大量文本规则作为长期知识资产；它们虽然是数据文件，但不是可随时再下载替代的构建缓存。`dist/`、`.temp/` 和大型游戏资产才是禁止提交的生成/临时内容。
-- V1 本地维护解释器为 Python 3.13，项目声明运行于 Python 3.12 及以上；代码与 mypy 以 3.12 语法和类型能力作为最低边界。
+- `enhancement/` 和 `knowledge/` 的代码与 mypy 以 Python 3.12 语法和类型能力作为最低边界。
 - 由于仓库已有大规模未统一格式化的历史代码，初始化阶段只要求修改过的 Python 文件使用 Ruff formatter，不做全仓库机械重排。复审条件是独立格式化任务获得授权且能保持行为测试全绿。
-- 类型检查采用严格但增量的模块白名单，而不是用宽松全仓库配置制造虚假覆盖。每个新纳入模块必须在 strict 模式下通过。
+- 两个维护工程均在 `src/` 上运行 strict 模式的 mypy。

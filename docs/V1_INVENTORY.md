@@ -4,6 +4,26 @@
 
 四棵源目录、现场采集、参考更新和游戏内查词已迁出。核对原名、历史判断和审核出处可以脱离 V1 工程。旧数据集的查询与消费仍需使用对应版本的工具和原始产物。
 
+## 取回旧工程
+
+V1 目录首次入库于 [169ea66e](https://github.com/Virace/lol-event-semantics/commit/169ea66ef83ff1be728790a568f2a6e93bfd9d7b)。该提交、[首发快照](https://github.com/Virace/lol-event-semantics/tree/1a161615acee0fe611fcec6a7c85aee9e876e978/v1)和迁出核验点 `ac29606b` 的 `v1` 目录树均为 `eb7bb5633bf62bcc7985b163189e752cf609dea6`。远端标签 `python-v0.1.0` 和 `web-v0.1.0` 都指向同一首发快照。这两个标签标识首发内核包，V1 从未发包。
+
+只查一个文件时可用 `git show 1a161615:v1/README.md`。要恢复旧工程和当时配套的资料，在仓库根目录导出到新目录。操作无需切换当前分支，也不沿本机旧目录链接复制。
+
+```powershell
+$rev = '1a161615acee0fe611fcec6a7c85aee9e876e978'
+git rev-parse "${rev}:v1"
+(git ls-tree -r --name-only $rev -- v1 | Measure-Object).Count
+$dest = '.temp/v1-1a161615'
+if (Test-Path -LiteralPath $dest) { throw '请换一个新目录' }
+New-Item -ItemType Directory -Path $dest | Out-Null
+git archive --format=zip --output="$dest/source.zip" $rev
+if ($LASTEXITCODE -ne 0) { throw '请检查本地是否包含首发快照' }
+Expand-Archive -LiteralPath "$dest/source.zip" -DestinationPath "$dest/source"
+```
+
+前两条 Git 查询应分别得到上面的目录树 ID 和 `180`。按[旧工程说明](https://github.com/Virace/lol-event-semantics/blob/1a161615acee0fe611fcec6a7c85aee9e876e978/v1/README.md)在导出的 `source/v1` 中准备目录。只需跟踪历史时查看导出的文件即可。导出物没有 Git 工作树身份，不能据此补造历史批准状态。
+
 ## 查一条旧判断
 
 [固定快照](https://github.com/Virace/lol-event-semantics/tree/1a161615acee0fe611fcec6a7c85aee9e876e978)同时对应 `python-v0.1.0` 和 `web-v0.1.0`。V1 数据统计、旧工程路径与原名行号均按这次提交核对。无需切换分支、准备目录链接或安装旧工程。浅检出缺少该提交时，可直接查看固定快照内的[代表样本](https://github.com/Virace/lol-event-semantics/blob/1a161615acee0fe611fcec6a7c85aee9e876e978/v1/data/accepted-corpus.v1.json)与[决定原文](https://github.com/Virace/lol-event-semantics/blob/1a161615acee0fe611fcec6a7c85aee9e876e978/knowledge/rules/review-decisions.v1.json)。
@@ -74,8 +94,6 @@ $reviews.decisions | Where-Object decision_id -CEQ $row.review_decision_id
 
 对本仓 `4aad5c1e` 和三个下游的本地 Git 提交核查了旧包导入名、批准指针、单流、查询命令和消费路径。内核、增强和发布工作流未发现旧入口。LAU `ffc3ae42` 的 `lookup/labels.py`、`lookup/search.py` 使用 Python 内核，Web `1915c852` 的 `src/game/semantics.ts` 使用 Web 内核，工作台 `09f0de1f` 的 `src/shell/Project.tsx` 仅链接本项目。这只说明上述代码快照的依赖，不能证明已发布的应用行为或仓外消费者已全部停用。
 
-移除旧工程前再核对三件事。
+2026-12-27，维护者确认仓外旧入口停用，核准移除 `v1/` 的 180 个跟踪文件。逐个核过工作区、索引、Git 对象和首发快照导出的 ZIP，文件名和全部 3,406,778 字节一致。范围包括旧源码、脚本、测试、工具配置、审核样本与两个停用的工作流模板。
 
-1. 对仍需维护的采集、参考更新与语义能力逐项给出替代入口或明确停用决定。独立检出能构建内核和增强、重查来源及这份历史索引。
-2. 核对是否仍有私有脚本、已导出数据和本地批准归档。此次工作区的 `dist/` 没有 `runs/approved-local.json`，无法据此判断其他安装的存量状态。
-3. 核准移除范围。旧工程含源码、测试、工具配置和两个停用的 `.yml.disabled` 模板。另有 `prepare.py` 创建的五个本机链接，四个指向 `knowledge/` 下的真实源目录，另一个指向根 `dist/`。仅处置链接本身，保留真实源目录、归档与消费数据。
+共享资料、审核决定、根 `dist/` 和本机未跟踪的环境、缓存、链接均保留。旧 `prepare.py` 创建的五个链接中，四个指向 `knowledge/` 下的真实源目录，另一个指向根 `dist/`。不能把这些目录当作旧工程的副本递归清理。此次工作区没有 `dist/runs/approved-local.json`，历史消费数据仍需使用者单独保存。

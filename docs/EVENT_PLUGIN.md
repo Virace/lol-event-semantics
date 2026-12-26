@@ -1,6 +1,6 @@
 # 可选事件翻译插件
 
-只需 [event_plugin.py](../enhancement/src/lol_event_enhancement/event_plugin.py) 和同目录的 `zh_CN.json` 即可离线解释英雄音频事件。支持 Python 调用、命令行和跨程序逐行查询。**当前生成格式 3，读取器兼容格式 1、2。V4 尚未接入。** [两版对照](EVENT_PLUGIN_RESULTS.md)使用本机两套客户端的归档。仓库现有 `lookup-normalized-event` 仍查询 [V1 数据集](../CONSUMPTION.md)。
+只需 [event_plugin.py](../enhancement/src/lol_event_enhancement/event_plugin.py) 和同目录的 `zh_CN.json` 即可离线解释英雄音频事件。支持 Python 调用、命令行和跨程序逐行查询。**当前生成格式 3，读取器兼容格式 1、2。V4 尚未接入。** [两版对照](EVENT_PLUGIN_RESULTS.md)使用本机两套客户端的归档。旧命令 `lookup-normalized-event` 只适用于[历史 V1 数据集](../CONSUMPTION.md)。
 
 用户在安妮的列表中看到六条「普攻」。其中三条是出手、弹道发射、命中，另外三条属于变体 2。插件的工作就是把这些差别告诉用户，同时让他随时能复制完整原名。移除翻译文件后，列表恢复原有标题，六条声音仍在原处。
 

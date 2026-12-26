@@ -30,9 +30,9 @@
 
 ## V1 历史产品范围
 
-本节路径相对 [v1 工程](v1/README.md)，共享资料的实际位置见 [knowledge](knowledge/README.md)。
+本节路径相对[固定快照中的 V1 工程](https://github.com/Virace/lol-event-semantics/blob/1a161615acee0fe611fcec6a7c85aee9e876e978/v1/README.md)，共享资料的实际位置见 [knowledge](knowledge/README.md)。
 
-旧数据工程将按[迁移清单](docs/MIGRATION.md#v1-退出条件)退出。有效知识迁往共享语料和长期增强。以下目标和验收标准仅记录 V1 历史用途，不约束新产品交付。插件不要求将每个新事件加入历史语料或重新批准 V1。
+旧数据工程已停止使用。[迁出清单](docs/V1_INVENTORY.md)记录了保留的资料、入口与核验结果。以下目标和验收标准仅记录 V1 历史用途，不约束新产品交付。插件不要求将每个新事件加入历史语料或重新批准 V1。
 
 ### 目标用户
 

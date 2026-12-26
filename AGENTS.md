@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓维护《英雄联盟》音频事件的[基础语义内核与长期语义增强](docs/PROJECT_DIRECTION.md)。内核独立发版，Python 与 Web/WASM 共用。现有[独立插件](docs/EVENT_PLUGIN.md)只提供可选增强，V1 是待退出的旧数据工程，资料与有效能力逐步迁往共享语料和增强。本地包可用于联调。发包以注册表回读与试装为准，LAU 切换和 Cloudflare 分发需分别核验。
+本仓维护《英雄联盟》音频事件的[基础语义内核与长期语义增强](docs/PROJECT_DIRECTION.md)。内核独立发版，Python 与 Web/WASM 共用。现有[独立插件](docs/EVENT_PLUGIN.md)只提供可选增强。V1 工程已停用，旧工具与审核决定按[固定快照](docs/V1_INVENTORY.md)追溯。本地包可用于联调。发包以注册表回读与试装为准，LAU 切换和 Cloudflare 分发需分别核验。
 
 ## 适用范围
 
@@ -19,7 +19,7 @@
 - 插件读取器须能脱离仓库、游戏和第三方库工作。插件独有的选词范围维护在 `enhancement/data/event-plugin.yaml`。不从未批准的 V1 候选生成正式数据，不为新流程改写 V1 审核决定。
 - `knowledge/` 内的 raw、rules、overrides 和累计 reference 是长期源输入；同一变化能在源输入表达时，不手改生成文件。
 - 面向下游的稳定输出应生成到 `dist/`，不把大型临时数据、缓存、游戏资产或一次性导出提交进仓库。
-- 增强和 V1 各自的 scripts 只保留薄入口，共享逻辑放各自的 src。V1 仅在复核历史时按[工程说明](v1/README.md)准备目录，在 v1 下运行。整目录替换必须使用 knowledge 下的真实路径。
+- 增强和来源工具各自的 scripts 只保留薄入口，共享逻辑放各自的 src。[来源维护](knowledge/README.md)从仓库根运行。历史 V1 只在固定快照中复核。整目录替换必须使用 knowledge 下的真实路径。
 - 目录、命令或公开数据契约变化时，同步更新 README、目录说明与项目规范。
 
 ## 常用门禁
@@ -27,7 +27,7 @@
 - 内核开发按[独立构建与双端复核](core/README.md#独立构建)执行。获准发版后，按目标包推送新标签，[Web](.github/workflows/core-release.yml) 用 `web-vX.Y.Z`，[Python](.github/workflows/python-release.yml) 用 `python-vX.Y.Z`。各自发布、回读和试装，无需提前手动演练。共享内核变更仍须对照两端。迁移顺序见[迁移清单](docs/MIGRATION.md)。
 - 独立插件构建：`uv run --python 3.15 enhancement/scripts/build_event_plugin.py`
 - 插件复核按[独立调用与归档对照](docs/EVENT_PLUGIN.md#验证一次更新)执行，保留基准 CSV 和同名多条声明。
-- 以下 Python 检查在 enhancement 工程中运行。V1 的历史复核不阻塞内核与增强。
+- 以下 Python 检查按改动在 enhancement 或 knowledge 工程中运行。来源工具的在线依赖和复核见 [knowledge](knowledge/README.md)。V1 历史复核不阻塞内核与增强。
 - 开发环境安装：`uv sync --dev --locked`
 - Lint：`uv run ruff check src scripts tests`
 - 类型检查：`uv run mypy`

@@ -28,6 +28,13 @@ site/
 knowledge/rules/.review-source-transaction/
 knowledge/rules/.review-source-transaction.lock
 
+# 旧工作区可能保留指向共享源与交付目录的本机链接。
+/v1/raw
+/v1/reference
+/v1/rules
+/v1/overrides
+/v1/dist
+
 .DS_Store
 Thumbs.db
 .vscode/

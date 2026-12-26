@@ -78,7 +78,7 @@
 
 ## V1 顶层目录职责
 
-以下路径相对 [v1](v1/README.md)，其中 raw、reference、rules、overrides 对应 [knowledge](knowledge/README.md) 的实体目录。dist 对应仓库交付根。
+以下路径相对[历史快照中的 v1](https://github.com/Virace/lol-event-semantics/blob/1a161615acee0fe611fcec6a7c85aee9e876e978/v1/README.md)，其中 raw、reference、rules、overrides 对应 [knowledge](knowledge/README.md) 的实体目录。dist 对应该快照的交付根。
 
 | 路径 | 职责 |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Normalized Dataset V2 Migration
 
-本文使用 [V1 工程](../v1/README.md) 的逻辑路径。先在 v1 中准备目录，以下命令均从 v1 执行。
+本文记录已停用的 V1 工程。复查时先[单独取回历史快照](V1_INVENTORY.md#取回旧工程)，在快照的 `v1/` 下准备原逻辑目录并运行下文命令。
 
 V2 是 additive migration。现有 `by-entity/**/*.jsonl`、`entity-summary.json`、
 `translation` 和 `display` 在兼容期继续生成；新消费者应优先读取

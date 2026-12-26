@@ -5,7 +5,7 @@
 - [基础内核](docs/PROJECT_DIRECTION.md)独立发版。没有增强数据、历史语料、游戏安装或网络时，仍可按调用方提供的完整事件名与可信范围解析通用结构。绑定共用同一套判定，不在工作台重写业务分类。
 - 详细语义、基础语义、原名是逐条展示的优先顺序。原名始终保留。增强缺失、损坏、未命中或有冲突时只撤去不可用的说明，保留已有可靠信息。不能据解释改写身份、关联媒体、历史记录或交付目标。
 
-- 共享 Rust 内核、Python 包与 Web 包分别维护版本。绑定只负责类型、传输、错误处理和版本信息。相同内核版本的两端共用协议和解析规则。协议号与增强包格式、游戏版本分别记录。内核构建和运行均不依赖其他三个模块。
+- 共享 Rust 内核、Python 包与 Web 包分别维护版本。绑定只负责类型、传输、错误处理和版本信息。相同内核版本的两端共用协议和解析规则。协议号与增强包格式、游戏版本分别记录。内核构建和运行均不依赖增强、共享语料或旧工程。
 - 按原声明顺序返回结果。分类槽位、检索标记、候选对象与最终关联分别处理。无可靠范围用 unknown。TFT/TFTM 以 excluded 标识，宿主保留原分类与分组。独立查询的技能证据必须逐行等于 marker。对象解析只用传入名单与完整标记，宿主按当前资料核实主款、校正对象与分组，保留容器类型、语言、命名和历史重试逻辑。
 
 ## 可选翻译插件的边界
@@ -23,19 +23,16 @@
 
 - 核心发行包为 `lol-audio-event-semantics` 和 `lol-audio-event-semantics-web`。标准 CPython 3.10+，预编译目标为 Windows x64、Linux manylinux2014 x86_64 和 aarch64。保留源码包供 macOS 等环境本地构建。构建平台和试装版本见[工作流矩阵](.github/workflows/python-release.yml)。Web 依赖和打包使用 Aube 2.13.0。
 - 基础大类可随研究扩充。分类变动须能说明旧结果、依据和兼容影响。两端共同约束体积与性能，保留同一批次、同等字段的耗时及传输大小对照。增强逻辑、累计语料和外部查询不进热路径。
-- V1 只供迁移与历史追溯。旧工程能否运行不影响核心和增强交付。以下旧工具链要求只在维护对应工程时适用。
-
-- 现有 Python 工具和插件运行于 Python 3.12 及以上；V1 全新环境按 `v1/.python-version` 使用 3.13。
-- V1 云端全新环境与保留的 Actions 模板固定使用 Python 3.13，避免当前传递依赖在 Python 3.14
-  无缓存环境中的构建兼容问题；这不改变项目的 Python 3.12 最低运行边界。
-- Python 依赖、虚拟环境和命令统一使用 uv；提交依赖变更时同步提交 `pyproject.toml` 与 `uv.lock`。
-- 现有 Python 工具采用 `src/lol_event_semantics/` 布局，console script 由 `pyproject.toml` 注册。Hatchling 只服务这套工具的安装。上述路径相对 v1。增强独立维护自己的 pyproject 和 uv.lock。
+- V1 只供历史追溯。旧工程能否运行不影响内核、增强和来源工具交付。
+- 增强和来源工具支持 Python 3.12 及以上。全新采集环境按 `knowledge/.python-version` 使用 3.13，避免下载依赖在 3.14 下的构建问题。
+- Python 依赖、虚拟环境和命令统一使用 uv。`enhancement/` 和 `knowledge/` 分别维护 `pyproject.toml` 和 `uv.lock`，提交依赖变更时同步提交两份文件。
+- 来源工具的实现位于 `knowledge/src/lol_event_sources/`。在线采集用 `download` 可选组安装 league-tools 和 riotmanifest。离线核对与插件构建无需该组。
 - `zstd` 是 league-tools/riotmanifest 的传递依赖，固定为 `1.5.7.2`，避免解析到已被上游撤回的 `1.5.7.3`；league-tools 的最低版本相应为兼容该约束的 `1.2.0`。
 - 默认测试必须可在 Ubuntu 与维护者本地环境离线运行，不以启用 GitHub Actions 为前提。
 
 ## V1 数据与兼容约束
 
-本节路径以 [v1](v1/README.md) 为逻辑根。知识库实体位于 [knowledge](knowledge/README.md)。
+本节记录[固定快照](docs/V1_INVENTORY.md#取回旧工程)中 `v1/` 的历史合同，含冻结版本、旧目录来源和批准流程。当前[原名采集](docs/COLLECTION.md)与[参考更新](docs/REFERENCE.md)使用独立的来源证据，候选写入 `dist/`，不覆盖 [knowledge](knowledge/README.md) 的累计资料。
 
 - `raw_event_name` 是不可变源数据；新版本只增量合并，不因当前版本缺失而删除历史事件。
 - 每轮采集只读取当时的 live 最新版本；项目不提供指定历史版本的下载、重建或回放。累计语料保存已纳入事件名，但不构成历史版本快照服务。
@@ -75,8 +72,8 @@
 ## 运行与部署环境
 
 - 现有脚本、CLI、离线数据流水线和独立插件无需常驻应用服务或数据库。保留只读静态 Demo 的部署方式。未来可单独评估通过 Cloudflare 分发经核实的静态增强包。解析在本机或浏览器完成，静态分发不需要上传事件名、用户路径或游戏文件。
-- V1 的 GitHub Actions 保持停用，更新与 Demo 部署定义只以 `.yml.disabled` 模板保留；当前采集、更新、生成和验证直接运行本地或云电脑 CLI。本地完整流程验证通过且正式发布后，才另行决定是否恢复 Actions，不得自动启用模板。提交或交付门禁仍须在本地执行。
-- 累计更新入口与保留的更新模板只接受 frozen V1 16.16，未来 live 版本须先增加版本化 profile/来源合同。模板保留 `candidate-dataset` 与 `failed-run-diagnostics` 分离、同轮来源与 Review 证据的边界，不得把候选自动视为已批准或远端稳定发布。`dist/` 不入 Git。
+- V1 的 GitHub Actions 保持停用。旧更新与 Demo 部署模板保存在[历史快照](docs/V1_INVENTORY.md#取回旧工程)中。当前采集、参考更新和验证直接运行本地或云电脑 CLI。本地完整流程验证通过且正式发布后，才另行决定是否恢复 Actions，不得自动启用模板。提交或交付门禁仍须在本地执行。
+- 历史累计更新入口与模板只接受 frozen V1 16.16，扩展旧流程须先增加版本化 profile 和来源合同。保留 `candidate-dataset` 与 `failed-run-diagnostics` 分离、同轮来源与 Review 证据的边界，不得把候选自动视为已批准或远端稳定发布。`dist/` 不入 Git。
 - 真实 GAME manifest/CDN、本地游戏安装和在线数据源属于可选集成环境，不得成为默认离线测试前提。
 
 ## 禁止事项

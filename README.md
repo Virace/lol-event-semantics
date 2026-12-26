@@ -62,7 +62,6 @@ aube -C core/web run pack:local
 | [core](core/README.md) | Rust 规则和双绑定，安装包写入 `dist/core/` |
 | [enhancement](enhancement/README.md) | 长期解释与选词，当前产物为 `dist/plugin/` |
 | [knowledge](knowledge/README.md) | 共享源资料和独立采集工具，按轮次生成原名与参考候选 |
-| [v1](v1/README.md) | 过渡期保留旧数据工程及审核记录，逐步退出 |
 
 ## 当前可用的独立插件
 
@@ -95,9 +94,9 @@ uv run --no-project --python 3.15 python -I -S -B dist/plugin/event_plugin.py Lu
 | 什么值得翻译、什么时候可以不维护 | [产品目标](PRODUCT.md) · [贡献指引](CONTRIBUTING.md) |
 | 如何复查旧数据集 | [V1 消费产物](CONSUMPTION.md) · [更新流程](docs/UPDATE_WORKFLOW.md) |
 
-## V1 退出计划
+## 追溯 V1
 
-原始资料、审核索引、现场采集和参考更新已迁到 [knowledge](knowledge/README.md)。内核和增强可以独立构建。旧数据集和仓外使用者按[退出清单](docs/V1_INVENTORY.md)核对，移除需另行核准。[旧操作手册](v1/README.md)用于追溯。
+原始资料、审核索引、现场采集和参考更新已迁到 [knowledge](knowledge/README.md)。当前内核、增强和来源工具均可独立于 V1 运行。查旧样本、审核决定或旧消费包时，按[历史清单](docs/V1_INVENTORY.md)取回首发快照 `1a161615`。本机旧归档和批准指针需另行保留。
 
 ## 许可与来源
 

@@ -12,7 +12,6 @@
 | [core](core/README.md) | Cargo 工作区。src 为唯一基础分类逻辑，python 与 web 生成双绑定，tests 验证同一份协议样本 |
 | [enhancement](enhancement/README.md) | 可选插件及归档工具，独立 uv 工程 |
 | [knowledge](knowledge/README.md) | raw、reference、rules、overrides 的源目录和审核索引。独立 uv 工程负责[现场采集](docs/COLLECTION.md)、[参考更新与查词](docs/REFERENCE.md) |
-| [v1](v1/README.md) | 退出中的旧工程，暂存历史工具、契约、质量基线、测试、停用模板 |
 | dist | core/python 和 core/web 存放安装包，plugin 与 plugin-previews 存放增强和试构建。collection、raw-review、reference、corpus 分别存放采集、累计原名候选、参考候选与归档复核结果 |
 
 | 插件相关入口 | 用途 |
@@ -37,7 +36,7 @@
 
 ## V1 主流程
 
-本节起使用 v1 工程内的逻辑路径。冻结的 V1 流程以累积 raw、规则、参考数据、审计和 normalized 输出为中心。
+本节起按[固定快照](docs/V1_INVENTORY.md#取回旧工程)中的 v1 工程记录历史逻辑路径。冻结的 V1 流程以累积 raw、规则、参考数据、审计和 normalized 输出为中心。
 
 ```text
 raw/events/
@@ -55,7 +54,7 @@ raw/events/
 - `reference/`：仓库维护的累计精简参考合集，包含 `champions/`、`maps/`、`skinlines/`、`skins/`、`items/`，解释阶段只读取这里。
 - `.temp/reference-sources/`：被忽略的版本敏感参考输入缓存，不对下游承诺稳定。
 - `dist/collection/`：本地或云电脑直接运行 `scripts/collect_raw_events.py` 的独立采集结果、来源证据和可复用缓存；成功轮次由 `latest.json.run` 指向，不自动合并累计源。
-- `dist/sources/`：`scripts/download_sources.py` 的数据源落点（字符串表 / 大厅 JSON / 皮肤 bin / RST key 字典 + 版本游标 `manifest.json`）；layout 与手工放置规范见[V1 手册](v1/README.md)「目录契约」。
+- `dist/sources/` 存放旧 `scripts/download_sources.py` 取得的字符串表、大厅 JSON、皮肤 BIN、RST 键字典和版本游标。布局见[V1 手册](https://github.com/Virace/lol-event-semantics/blob/1a161615acee0fe611fcec6a7c85aee9e876e978/v1/README.md)的目录契约。
 - `dist/runs/`：事务性数据集运行根；`.staging` 隔离写入，`failed` 保留诊断，`completed` 保存不可变候选，`approved-local.json` 原子指向唯一默认消费数据集。每个 completed run 的 `normalized/` 以单流/catalog/quality-summary 为 V2 首选并保留兼容分片；manifest 固化输入树摘要、payload SHA-256 与 `content_digest`。
 - `dist/consumption/<export-id>/`：从明确 normalized 派生的 web/software/lookup 独立消费包，格式和校验方式见 `CONSUMPTION.md`。
 - `dist/demo-site/`：只读 Demo V3，使用 `data/index.json` 与惰性加载的 `data/entities/*.json` 统一浏览英雄、装备、地图、模式实体、公共系统、未知实体。
